@@ -105,47 +105,8 @@
       <div class="voice-rail-host" id="voice-rail-host"></div>
     </div>
 
-    <!-- Inline Operator Authorization Alert -->
-    <div class="voice-approval-card is-hidden" id="voice-approval-alert">
-      <div class="voice-approval-header">
-        <div>
-          <h3>Human Authorization Required</h3>
-          <p class="muted">Privileged action held by Aegis security pipeline.</p>
-        </div>
-        <span class="badge stop mono" id="voice-approval-badge">HIGH RISK</span>
-      </div>
-
-      <div class="voice-approval-meta">
-        <div>Target Action: <strong id="voice-approval-tool">privileged_action</strong></div>
-        <div class="mono muted" id="voice-approval-hash-display">Hash: pending</div>
-        <pre class="mono mt-sm" id="voice-approval-args">{}</pre>
-      </div>
-
-      <div class="approval-countdown-bar">
-        <div class="approval-countdown-meta">
-          <span>Decision window:</span>
-          <span><strong id="voice-approval-countdown">60</strong>s remaining</span>
-        </div>
-        <div class="approval-progress-track">
-          <div class="approval-progress-fill" id="voice-approval-progress"></div>
-        </div>
-      </div>
-
-      <div class="voice-approval-actions">
-        <div class="btnrow mb-0">
-          {% if session.get('role') == 'admin' %}
-          <button type="button" class="btn primary" id="voice-inline-approve-btn">Approve Action</button>
-          <button type="button" class="btn danger" id="voice-inline-deny-btn">Deny</button>
-          {% else %}
-          <span class="muted">Waiting for an administrator to review this action...</span>
-          {% endif %}
-        </div>
-        <div class="btnrow mb-0">
-          <button type="button" class="btn" id="voice-stay-btn">Dismiss Banner</button>
-          <a href="/approvals?return_to=/voice" class="btn" id="voice-go-approval-btn">Open Queue ↗</a>
-        </div>
-      </div>
-    </div>
+    <!-- Inline Operator Authorization Alert (Container for Pending Approvals) -->
+    <div class="voice-approval-container is-hidden" id="voice-approval-alert" role="region" aria-label="Pending Approvals" data-is-admin="{% if session.get('role') == 'admin' %}true{% else %}false{% endif %}"></div>
 
     <!-- Recent Voice Command History (Last 5) -->
     <div class="panel voice-history-card">

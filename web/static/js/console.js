@@ -88,20 +88,33 @@
     scrollThreadToBottom();
   }
 
-  function renderApprovalCard(container, rail, reqId, reqHash, toolName, onDecision) {
+  function renderApprovalCard(container, rail, reqId, reqHash, toolName, toolArgs, onDecision) {
     var secs = 60;
     var barFill = h("i");
     var bar = h("div", { class: "bar" }, barFill);
     var label = h("p", { text: "Waiting for a human OK. Expires in 60 s." });
-    var card = h("div", { class: "approve" }, label, bar);
+    var metaHeader = h("div", null,
+      document.createTextNode("Target Action: "),
+      h("strong", { text: toolName || "action" })
+    );
+    var argsText = (toolArgs && typeof toolArgs === "object" && Object.keys(toolArgs).length)
+      ? JSON.stringify(toolArgs, null, 2)
+      : "";
+    var card = h("div", { class: "approve" },
+      metaHeader,
+      argsText ? h("pre", { class: "mono font-sm", text: argsText }) : null,
+      label,
+      bar
+    );
     var done = false;
+    var cardCountdown = null;
 
     function finish(ok) {
       if (done) return;
       done = true;
-      if (currentApprovalCountdown) {
-        clearInterval(currentApprovalCountdown);
-        currentApprovalCountdown = null;
+      if (cardCountdown) {
+        clearInterval(cardCountdown);
+        cardCountdown = null;
       }
 
       clear(card);
@@ -143,14 +156,15 @@
     barFill.style.setProperty("--p", "1");
     scrollThreadToBottom();
 
-    if (currentApprovalCountdown) clearInterval(currentApprovalCountdown);
-    currentApprovalCountdown = setInterval(function () {
+    cardCountdown = setInterval(function () {
       secs--;
       label.textContent = "Waiting for a human OK. Expires in " + secs + " s.";
       barFill.style.setProperty("--p", String(Math.max(0, secs) / 60));
       if (secs <= 0) {
-        clearInterval(currentApprovalCountdown);
-        currentApprovalCountdown = null;
+        if (cardCountdown) {
+          clearInterval(cardCountdown);
+          cardCountdown = null;
+        }
         if (!done) {
           done = true;
           clear(card);
@@ -164,11 +178,19 @@
     }, 1000);
 
     return {
-      updateFromFinal: function (finalDec, isNotDone, finalText) {
-        if (currentApprovalCountdown) {
-          clearInterval(currentApprovalCountdown);
-          currentApprovalCountdown = null;
+      destroy: function () {
+        if (cardCountdown) {
+          clearInterval(cardCountdown);
+          cardCountdown = null;
         }
+      },
+      updateFromFinal: function (finalDec, isNotDone, finalText) {
+        if (cardCountdown) {
+          clearInterval(cardCountdown);
+          cardCountdown = null;
+        }
+        if (done) return;
+        done = true;
         clear(card);
         if (finalDec === "ALLOW" && !isNotDone) {
           card.className = "approve ok";
@@ -258,6 +280,12 @@
         clearInterval(currentApprovalCountdown);
         currentApprovalCountdown = null;
       }
+      Object.keys(activeApprovalCards).forEach(function (k) {
+        if (activeApprovalCards[k] && typeof activeApprovalCards[k].destroy === "function") {
+          activeApprovalCards[k].destroy();
+        }
+      });
+      activeApprovalCards = {};
     }
 
     try {
@@ -284,8 +312,7 @@
       var waitingForApproval = false;
       var approvalResolvedStop = false;
       var postApprovalStartMs = null;
-      var approvalRendered = false;
-      var approvalCardCtrl = null;
+      var activeApprovalCards = {};
       var thinkingStartMs = null;
       var currentActiveStage = null;
       var consecutivePollErrors = 0;
@@ -354,61 +381,83 @@
           var activeGate = (typeof pollRes.active_gate === "number") ? pollRes.active_gate : -1;
 
           // Check if waiting for human approval
-          var approvalStep = steps.find(function (s) {
-            return s.stage === "approval" && (s.status === "running" || s.status === "review");
+          var pendingSteps = steps.filter(function (s) {
+            return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
           });
-          if (!final && (approvalStep || activeStage === "approval") && !approvalRendered) {
-            approvalRendered = true;
-            waitingForApproval = true;
-            currentActiveStage = "approval";
-            stopThinkingTicker();
+          if (!final && (pendingSteps.length > 0 || activeStage === "approval")) {
+            var pendingIds = {};
+            pendingSteps.forEach(function (s, idx) {
+              var detail = s.detail || {};
+              var appId = detail.request_id || (reqId + "_step_" + idx);
+              pendingIds[appId] = true;
+              if (!activeApprovalCards[appId]) {
+                waitingForApproval = true;
+                currentActiveStage = "approval";
+                stopThinkingTicker();
 
-            var detail = (approvalStep && approvalStep.detail) || {};
-            var appId = detail.request_id || reqId;
-            rail.syncLive({
-              completedGates: completedGates,
-              activeGate: 6,
-              waiting: true,
-              captionParts: [
-                { text: "Waiting at " + (activeLabels[6] || "Approval") + ". ", tone: "wait" },
-                { text: "Waiting for human supervisor approval." }
-              ]
+                rail.syncLive({
+                  completedGates: completedGates,
+                  activeGate: 6,
+                  waiting: true,
+                  captionParts: [
+                    { text: "Waiting at " + (activeLabels[6] || "Approval") + ". ", tone: "wait" },
+                    { text: "Waiting for human supervisor approval." }
+                  ]
+                });
+
+                activeApprovalCards[appId] = renderApprovalCard(
+                  agentMsg,
+                  rail,
+                  appId,
+                  detail.request_hash || "",
+                  detail.tool || "action",
+                  detail.args || {},
+                  function (ok, timedOut) {
+                    delete activeApprovalCards[appId];
+                    if (Object.keys(activeApprovalCards).length === 0) {
+                      waitingForApproval = false;
+                    }
+                    lastTickMs = Date.now();
+                    postApprovalStartMs = Date.now();
+                    if (!settled) {
+                      if (ok) {
+                        currentActiveStage = "hardware";
+                        rail.syncLive({
+                          completedGates: [0, 1, 2, 3, 4, 5, 6],
+                          activeGate: 7,
+                          waiting: false,
+                          captionParts: [{ text: "Dispatching to " + (activeLabels[7] || "Device") + "…" }]
+                        });
+                      } else {
+                        approvalResolvedStop = true;
+                        currentActiveStage = "approval";
+                        rail.settle({
+                          kind: "stop",
+                          stop: 6,
+                          say: timedOut
+                            ? "Timed out. Nobody answered in 60 s, so the request failed closed."
+                            : "Denied by supervisor. Nothing was executed.",
+                          why: timedOut ? "Approval deadline expired." : "Supervisor declined authorization."
+                        });
+                      }
+                    }
+                  }
+                );
+              }
             });
 
-            approvalCardCtrl = renderApprovalCard(
-              agentMsg,
-              rail,
-              appId,
-              detail.request_hash || "",
-              detail.tool || "action",
-              function (ok, timedOut) {
-                waitingForApproval = false;
-                lastTickMs = Date.now();
-                postApprovalStartMs = Date.now();
-                if (!settled) {
-                  if (ok) {
-                    currentActiveStage = "hardware";
-                    rail.syncLive({
-                      completedGates: [0, 1, 2, 3, 4, 5, 6],
-                      activeGate: 7,
-                      waiting: false,
-                      captionParts: [{ text: "Dispatching to " + (activeLabels[7] || "Device") + "…" }]
-                    });
-                  } else {
-                    approvalResolvedStop = true;
-                    currentActiveStage = "approval";
-                    rail.settle({
-                      kind: "stop",
-                      stop: 6,
-                      say: timedOut
-                        ? "Timed out. Nobody answered in 60 s, so the request failed closed."
-                        : "Denied by supervisor. Nothing was executed.",
-                      why: timedOut ? "Approval deadline expired." : "Supervisor declined authorization."
-                    });
-                  }
+            Object.keys(activeApprovalCards).forEach(function (key) {
+              if (!pendingIds[key]) {
+                if (typeof activeApprovalCards[key].destroy === "function") {
+                  activeApprovalCards[key].destroy();
                 }
+                delete activeApprovalCards[key];
               }
-            );
+            });
+
+            if (Object.keys(activeApprovalCards).length === 0 && pendingSteps.length === 0) {
+              waitingForApproval = false;
+            }
           } else if (!final && !waitingForApproval && !approvalResolvedStop) {
             currentActiveStage = activeStage;
             if (activeStage === "llm" || activeGate === 2) {
@@ -473,9 +522,12 @@
             var say = final.reply || trText || final.error || (isNotDone ? "Could not complete request." : (isAllow ? "Allowed." : "Request stopped by security policy."));
             var why = final.error || trText || (isAllow && !isNotDone ? "All nine gates passed." : "Stopped by security policy.");
 
-            if (approvalCardCtrl) {
-              approvalCardCtrl.updateFromFinal(dec, isNotDone, say);
-            }
+            Object.keys(activeApprovalCards).forEach(function (key) {
+              if (activeApprovalCards[key] && typeof activeApprovalCards[key].updateFromFinal === "function") {
+                activeApprovalCards[key].updateFromFinal(dec, isNotDone, say);
+              }
+            });
+            activeApprovalCards = {};
 
             rail.settle({
               kind: isNotDone ? "not_done" : (isAllow ? "allow" : (isWait ? "wait" : "stop")),

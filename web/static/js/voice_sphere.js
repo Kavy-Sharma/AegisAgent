@@ -65,9 +65,6 @@
   var turnMetaEl = document.getElementById("voice-turn-meta");
   var railHost = document.getElementById("voice-rail-host");
   var approvalAlert = document.getElementById("voice-approval-alert");
-  var approvalToolEl = document.getElementById("voice-approval-tool");
-  var approvalCountdownEl = document.getElementById("voice-approval-countdown");
-  var stayBtn = document.getElementById("voice-stay-btn");
   var historyList = document.getElementById("voice-history");
 
   // Environment / Stage Mapping
@@ -283,11 +280,14 @@
     }
 
     var bloomRgb = paletteForState(isLight, 0);
-    var bloom = ctx.createRadialGradient(cx, cy, 18, cx, cy, 165 + level * 30);
+    var bloomRadius = Math.min(cx, cy) - 4;
+    var bloom = ctx.createRadialGradient(cx, cy, 14, cx, cy, bloomRadius);
     bloom.addColorStop(0, "rgba(" + bloomRgb[0] + "," + bloomRgb[1] + "," + bloomRgb[2] + ", " + (isLight ? 0.16 : 0.14) + ")");
     bloom.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = bloom;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.arc(cx, cy, bloomRadius, 0, Math.PI * 2);
+    ctx.fill();
 
     rotY += rotSpeed;
     rotX += rotSpeed * 0.32;
@@ -695,11 +695,163 @@
     }
   }
 
-  function stopApprovalTimer() {
-    if (approvalCountdownTimer) {
-      clearInterval(approvalCountdownTimer);
-      approvalCountdownTimer = null;
+  var activeApprovalCards = {};
+
+  function clearApprovalCards() {
+    Object.keys(activeApprovalCards).forEach(function (k) {
+      if (activeApprovalCards[k] && typeof activeApprovalCards[k].destroy === "function") {
+        activeApprovalCards[k].destroy();
+      }
+    });
+    activeApprovalCards = {};
+    if (approvalAlert) {
+      clear(approvalAlert);
+      approvalAlert.classList.add("is-hidden");
     }
+  }
+
+  function stopApprovalTimer() {
+    clearApprovalCards();
+  }
+
+  function createApprovalCard(detail, fallbackReqId) {
+    var toolName = (detail && detail.tool) || "action";
+    var reqId = (detail && detail.request_id) || fallbackReqId;
+    var reqHash = (detail && detail.request_hash) || "";
+    var risk = (detail && detail.risk) || "HIGH RISK";
+    var argsObj = (detail && detail.args) || {};
+    var argsText = Object.keys(argsObj).length ? JSON.stringify(argsObj, null, 2) : "Privileged action requires administrator decision.";
+
+    var countdownSecs = h("strong", { text: "60" });
+    var progressFill = h("div", { class: "approval-progress-fill" });
+    progressFill.style.width = "100%";
+
+    var isAdmin = Boolean(approvalAlert && approvalAlert.getAttribute("data-is-admin") === "true");
+    var approveBtn = h("button", { class: "btn primary", type: "button", text: "Approve Action" });
+    var denyBtn = h("button", { class: "btn danger", type: "button", text: "Deny" });
+    var statusText = h("span", { class: "muted font-sm" });
+
+    var actionSlot = isAdmin
+      ? [approveBtn, denyBtn, statusText]
+      : [h("span", { class: "muted", text: "Waiting for an administrator to review this action..." })];
+
+    var card = h("div", { class: "voice-approval-card" },
+      h("div", { class: "voice-approval-header" },
+        h("div", null,
+          h("h3", { text: "Human Authorization Required" }),
+          h("p", { class: "muted", text: "Privileged action held by Aegis security pipeline." })
+        ),
+        h("span", { class: "badge stop mono", text: risk })
+      ),
+      h("div", { class: "voice-approval-meta" },
+        h("div", null,
+          document.createTextNode("Target Action: "),
+          h("strong", { text: toolName })
+        ),
+        h("div", { class: "mono muted", text: "Hash: " + (reqHash ? reqHash.slice(0, 14) + "..." : "pending") }),
+        h("pre", { class: "mono mt-sm", text: argsText })
+      ),
+      h("div", { class: "approval-countdown-bar" },
+        h("div", { class: "approval-countdown-meta" },
+          h("span", { text: "Decision window:" }),
+          h("span", null, countdownSecs, document.createTextNode("s remaining"))
+        ),
+        h("div", { class: "approval-progress-track" }, progressFill)
+      ),
+      h("div", { class: "voice-approval-actions" },
+        h("div", { class: "btnrow mb-0" }, actionSlot),
+        h("div", { class: "btnrow mb-0" },
+          h("a", { href: "/approvals?return_to=/voice", class: "btn", text: "Open Queue ↗" })
+        )
+      )
+    );
+
+    var secs = 60;
+    var timer = setInterval(function () {
+      secs -= 1;
+      countdownSecs.textContent = String(Math.max(0, secs));
+      progressFill.style.width = Math.max(0, (secs / 60) * 100) + "%";
+      if (secs <= 0) {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+        statusText.textContent = "Timed out. Decision window expired.";
+        if (isAdmin) {
+          approveBtn.disabled = true;
+          denyBtn.disabled = true;
+        }
+      }
+    }, 1000);
+
+    function decide(approved) {
+      if (!reqId) return;
+      approveBtn.disabled = true;
+      denyBtn.disabled = true;
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      statusText.textContent = approved ? "Submitting approval…" : "Submitting denial…";
+      api.post("/api/approvals/decide", { request_id: reqId, request_hash: reqHash, approved: approved })
+        .then(function () {
+          statusText.textContent = approved ? "Approved by supervisor." : "Denied by supervisor.";
+        })
+        .catch(function (err) {
+          approveBtn.disabled = false;
+          denyBtn.disabled = false;
+          statusText.textContent = "Error: " + ((err && err.message) || "Failed to submit decision");
+        });
+    }
+
+    if (isAdmin) {
+      approveBtn.onclick = function () { decide(true); };
+      denyBtn.onclick = function () { decide(false); };
+    }
+
+    return {
+      element: card,
+      destroy: function () {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+        if (card.parentNode) {
+          card.parentNode.removeChild(card);
+        }
+      }
+    };
+  }
+
+  function syncApprovalCards(pendingSteps, reqId) {
+    if (!approvalAlert) return 0;
+    var pendingIds = {};
+
+    pendingSteps.forEach(function (s, idx) {
+      var detail = s.detail || {};
+      var appId = detail.request_id || (reqId + "_step_" + idx);
+      pendingIds[appId] = true;
+      if (!activeApprovalCards[appId]) {
+        var cardObj = createApprovalCard(detail, reqId);
+        activeApprovalCards[appId] = cardObj;
+        approvalAlert.appendChild(cardObj.element);
+      }
+    });
+
+    Object.keys(activeApprovalCards).forEach(function (key) {
+      if (!pendingIds[key]) {
+        activeApprovalCards[key].destroy();
+        delete activeApprovalCards[key];
+      }
+    });
+
+    var count = Object.keys(activeApprovalCards).length;
+    if (count > 0) {
+      approvalAlert.classList.remove("is-hidden");
+    } else {
+      approvalAlert.classList.add("is-hidden");
+    }
+    return count;
   }
 
   function plainOutcomeForSpeech(dec, gateName, reply) {
@@ -723,64 +875,6 @@
     return sanitized || ("Stopped at " + gateName + ". Request blocked by security policy.");
   }
 
-  function handleApprovalPrompt(detail, reqIdFallback) {
-    var toolName = (detail && detail.tool) || "action";
-    var reqId = (detail && detail.request_id) || reqIdFallback;
-    var reqHash = (detail && detail.request_hash) || "";
-
-    if (approvalToolEl) approvalToolEl.textContent = toolName;
-    var hashEl = document.getElementById("voice-approval-hash-display");
-    if (hashEl) hashEl.textContent = "Hash: " + (reqHash ? reqHash.slice(0, 14) + "..." : "pending");
-    var argsEl = document.getElementById("voice-approval-args");
-    if (argsEl) {
-      var argsObj = (detail && detail.args) || {};
-      argsEl.textContent = Object.keys(argsObj).length ? JSON.stringify(argsObj, null, 2) : "Privileged action requires administrator decision.";
-    }
-    if (approvalAlert) approvalAlert.classList.remove("is-hidden");
-
-    var secs = 60;
-    var fill = document.getElementById("voice-approval-progress");
-    if (approvalCountdownEl) approvalCountdownEl.textContent = String(secs);
-    if (fill) fill.style.width = "100%";
-
-    stopApprovalTimer();
-    approvalCountdownTimer = setInterval(function () {
-      secs -= 1;
-      if (approvalCountdownEl) approvalCountdownEl.textContent = String(Math.max(0, secs));
-      if (fill) fill.style.width = Math.max(0, (secs / 60) * 100) + "%";
-      if (secs <= 0) stopApprovalTimer();
-    }, 1000);
-
-    var approveBtn = document.getElementById("voice-inline-approve-btn");
-    var denyBtn = document.getElementById("voice-inline-deny-btn");
-    if (approveBtn) {
-      approveBtn.onclick = function () {
-        if (!reqId) return;
-        approveBtn.disabled = true;
-        api.post("/api/approvals/decide", { request_id: reqId, request_hash: reqHash, approved: true })
-          .then(function () {
-            stopApprovalTimer();
-            if (approvalAlert) approvalAlert.classList.add("is-hidden");
-            approveBtn.disabled = false;
-          })
-          .catch(function () { approveBtn.disabled = false; });
-      };
-    }
-    if (denyBtn) {
-      denyBtn.onclick = function () {
-        if (!reqId) return;
-        denyBtn.disabled = true;
-        api.post("/api/approvals/decide", { request_id: reqId, request_hash: reqHash, approved: false })
-          .then(function () {
-            stopApprovalTimer();
-            if (approvalAlert) approvalAlert.classList.add("is-hidden");
-            denyBtn.disabled = false;
-          })
-          .catch(function () { denyBtn.disabled = false; });
-      };
-    }
-  }
-
   function submitVoiceCommand(rawText) {
     var text = (rawText || "").trim();
     if (!text || isTurnRunning) return;
@@ -795,6 +889,7 @@
 
     setBusy(true);
     setOrbState("thinking", "CHECKING GATES...");
+    clearApprovalCards();
     if (approvalAlert) approvalAlert.classList.add("is-hidden");
     setResultVisual("idle", "Checking", "Sending command through Aegis security pipeline...", "");
     if (rail) rail.syncLive({ completedGates: [], activeGate: 0, captionParts: [{ text: "Checking " + stageLabels[0] + "…" }] });
@@ -803,7 +898,6 @@
     var lastTickMs = startTime;
     var waitBudgetMs = 0;
     var waitingForApproval = false;
-    var approvalShown = false;
     var settled = false;
     activeStage = null;
     thinkingStartMs = null;
@@ -873,28 +967,34 @@
               var pollActiveStage = pollRes.active_stage || null;
               var pollActiveGate = (typeof pollRes.active_gate === "number") ? pollRes.active_gate : -1;
 
-              var appStep = steps.find(function (s) {
+              var pendingSteps = steps.filter(function (s) {
                 return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
               });
 
-              if (!pollRes.final && (appStep || pollActiveStage === "approval") && !approvalShown) {
-                approvalShown = true;
-                waitingForApproval = true;
-                stopThinkingTicker();
-                setOrbState("idle", "APPROVAL NEEDED");
-                setResultVisual("wait", "Waiting for approval", "Privileged action requires supervisor approval below.", "Gate 7: Approval");
-                if (rail) {
-                  rail.syncLive({
-                    completedGates: completedGates,
-                    activeGate: 6,
-                    waiting: true,
-                    captionParts: [
-                      { text: "Waiting at " + (stageLabels[6] || "Approval") + ". ", tone: "wait" },
-                      { text: "Waiting for human supervisor approval." }
-                    ]
-                  });
+              if (!pollRes.final && (pendingSteps.length > 0 || pollActiveStage === "approval")) {
+                var pendingCount = syncApprovalCards(pendingSteps, reqId);
+                if (pendingCount > 0 || pollActiveStage === "approval") {
+                  if (!waitingForApproval) {
+                    waitingForApproval = true;
+                    stopThinkingTicker();
+                    setOrbState("idle", "APPROVAL NEEDED");
+                    setResultVisual("wait", "Waiting for approval", "Privileged action requires supervisor approval below.", "Gate 7: Approval");
+                    if (rail) {
+                      rail.syncLive({
+                        completedGates: completedGates,
+                        activeGate: 6,
+                        waiting: true,
+                        captionParts: [
+                          { text: "Waiting at " + (stageLabels[6] || "Approval") + ". ", tone: "wait" },
+                          { text: "Waiting for human supervisor approval." }
+                        ]
+                      });
+                    }
+                  }
                 }
-                handleApprovalPrompt(appStep && appStep.detail, reqId);
+              } else if (waitingForApproval && pendingSteps.length === 0) {
+                waitingForApproval = false;
+                syncApprovalCards([], reqId);
               }
 
               if (!pollRes.final && !waitingForApproval && rail) {
@@ -934,6 +1034,7 @@
 
               if (pollRes.final) {
                 waitingForApproval = false;
+                clearApprovalCards();
                 if (approvalAlert) approvalAlert.classList.add("is-hidden");
                 var final = pollRes.final;
                 var dec = String(final.decision || "BLOCK").toUpperCase();
@@ -1089,13 +1190,6 @@
 
   if (langBtnEn) langBtnEn.addEventListener("click", function () { setLanguage("en"); });
   if (langBtnHi) langBtnHi.addEventListener("click", function () { setLanguage("hi"); });
-
-  if (stayBtn && approvalAlert) {
-    stayBtn.addEventListener("click", function () {
-      stopApprovalTimer();
-      approvalAlert.classList.add("is-hidden");
-    });
-  }
 
   document.querySelectorAll(".voice-cmd-chip").forEach(function (chip) {
     chip.addEventListener("click", function () {

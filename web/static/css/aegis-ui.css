@@ -1705,6 +1705,13 @@ body:has(.login-layout) {
 }
 
 /* Voice approval alert card */
+.voice-approval-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
 .voice-approval-card {
   background: var(--surface);
   border: 1px solid var(--wait);
