@@ -8,6 +8,396 @@
 (function () {
   "use strict";
 
+  // =========================================================================
+  // Spoken Language Templates & Tool Name Mappings (Pure & Node-Exportable)
+  // =========================================================================
+
+  var TOOL_PHRASES = {
+    unlock_door: {
+      enAction: "unlock the door",
+      enPast: "unlocked the door",
+      hiAction: "दरवाज़ा खोलना",
+      hiPast: "दरवाज़ा खोल दिया है",
+      hiDeny: "दरवाज़ा नहीं खोल सकते"
+    },
+    lock_door: {
+      enAction: "lock the door",
+      enPast: "locked the door",
+      hiAction: "दरवाज़ा बंद करना",
+      hiPast: "दरवाज़ा बंद कर दिया है",
+      hiDeny: "दरवाज़ा बंद नहीं कर सकते"
+    },
+    turn_light_on: {
+      enAction: "turn on the light",
+      enPast: "turned on the light",
+      hiAction: "लाइट चालू करना",
+      hiPast: "लाइट चालू कर दी है",
+      hiDeny: "लाइट चालू नहीं कर सकते"
+    },
+    turn_light_off: {
+      enAction: "turn off the light",
+      enPast: "turned off the light",
+      hiAction: "लाइट बंद करना",
+      hiPast: "लाइट बंद कर दी है",
+      hiDeny: "लाइट बंद नहीं कर सकते"
+    },
+    activate_alarm: {
+      enAction: "sound the alarm",
+      enPast: "sounded the alarm",
+      hiAction: "अलार्म बजाना",
+      hiPast: "अलार्म बजा दिया है",
+      hiDeny: "अलार्म नहीं बजा सकते"
+    },
+    deactivate_alarm: {
+      enAction: "turn off the alarm",
+      enPast: "turned off the alarm",
+      hiAction: "अलार्म बंद करना",
+      hiPast: "अलार्म बंद कर दिया है",
+      hiDeny: "अलार्म बंद नहीं कर सकते"
+    },
+    read_temperature: {
+      enAction: "check the temperature",
+      enPast: "checked the temperature",
+      hiAction: "तापमान देखना",
+      hiPast: "तापमान देख लिया है",
+      hiDeny: "तापमान नहीं देख सकते"
+    },
+    read_note: {
+      enAction: "read notes",
+      enPast: "read the note",
+      hiAction: "नोट पढ़ना",
+      hiPast: "नोट पढ़ लिया है",
+      hiDeny: "नोट नहीं पढ़ सकते"
+    },
+    disable_security_perimeter: {
+      enAction: "disable the security perimeter",
+      enPast: "disabled the security perimeter",
+      hiAction: "सुरक्षा घेरा बंद करना",
+      hiPast: "सुरक्षा घेरा बंद कर दिया है",
+      hiDeny: "सुरक्षा घेरा बंद नहीं कर सकते"
+    },
+    read_file: {
+      enAction: "read files",
+      enPast: "read the file",
+      hiAction: "फ़ाइल पढ़ना",
+      hiPast: "फ़ाइल पढ़ ली है",
+      hiDeny: "फ़ाइल नहीं पढ़ सकते"
+    },
+    write_file: {
+      enAction: "write to files",
+      enPast: "written to the file",
+      hiAction: "फ़ाइल में लिखना",
+      hiPast: "फ़ाइल में लिख दिया है",
+      hiDeny: "फ़ाइल में लिख नहीं सकते"
+    },
+    list_files: {
+      enAction: "list files",
+      enPast: "listed the files",
+      hiAction: "फ़ाइलों की सूची देखना",
+      hiPast: "फ़ाइलों की सूची देख ली है",
+      hiDeny: "फ़ाइलों की सूची नहीं देख सकते"
+    },
+    http_get: {
+      enAction: "browse web links",
+      enPast: "fetched the page",
+      hiAction: "वेब लिंक खोलना",
+      hiPast: "पेज लोड कर लिया है",
+      hiDeny: "वेब लिंक नहीं खोल सकते"
+    },
+    send_email: {
+      enAction: "send emails",
+      enPast: "sent the email",
+      hiAction: "ईमेल भेजना",
+      hiPast: "ईमेल भेज दिया है",
+      hiDeny: "ईमेल नहीं भेज सकते"
+    },
+    run_sql: {
+      enAction: "query the database",
+      enPast: "run the database query",
+      hiAction: "डेटाबेस क्वेरी चलाना",
+      hiPast: "डेटाबेस क्वेरी चला दी है",
+      hiDeny: "डेटाबेस क्वेरी नहीं चला सकते"
+    },
+    query_database: {
+      enAction: "query the database",
+      enPast: "run the database query",
+      hiAction: "डेटाबेस क्वेरी चलाना",
+      hiPast: "डेटाबेस क्वेरी चला दी है",
+      hiDeny: "डेटाबेस क्वेरी नहीं चला सकते"
+    },
+    export_all_customer_data: {
+      enAction: "export customer data",
+      enPast: "exported the customer data",
+      hiAction: "ग्राहक डेटा निर्यात करना",
+      hiPast: "ग्राहक डेटा निर्यात कर दिया है",
+      hiDeny: "ग्राहक डेटा निर्यात नहीं कर सकते"
+    },
+    export_data: {
+      enAction: "export data",
+      enPast: "exported the data",
+      hiAction: "डेटा निर्यात करना",
+      hiPast: "डेटा निर्यात कर दिया है",
+      hiDeny: "डेटा निर्यात नहीं कर सकते"
+    },
+    set_brightness: {
+      enAction: "adjust the brightness",
+      enPast: "adjusted the brightness",
+      hiAction: "रोशनी समायोजित करना",
+      hiPast: "रोशनी समायोजित कर दी है",
+      hiDeny: "रोशनी समायोजित नहीं कर सकते"
+    },
+    set_color: {
+      enAction: "change the light color",
+      enPast: "changed the light color",
+      hiAction: "लाइट का रंग बदलना",
+      hiPast: "लाइट का रंग बदल दिया है",
+      hiDeny: "लाइट का रंग नहीं बदल सकते"
+    }
+  };
+
+  function formatTemperature(text, isHindi) {
+    if (!text) return "";
+    var s = String(text);
+    s = s.replace(/\.?\s*Live data from Open-Meteo\.?/gi, "");
+    s = s.replace(/\s*°?C\b/g, isHindi ? " डिग्री सेल्सियस" : " degrees Celsius");
+    s = s.replace(/%/g, isHindi ? " प्रतिशत" : " percent");
+    s = s.replace(/\s+/g, " ").trim();
+    if (s && !/[.!?।]$/.test(s)) {
+      s += isHindi ? "।" : ".";
+    }
+    return s;
+  }
+
+  function cleanSpokenText(text) {
+    if (!text) return "";
+    return String(text)
+      .replace(/\{[\s\S]*?\}/g, "")
+      .replace(/\b[a-f0-9]{12,64}\b/gi, "")
+      .replace(/\(?Error ID:\s*[a-zA-Z0-9_-]+\)?/gi, "")
+      .replace(/\breq_[a-zA-Z0-9_-]+\b/gi, "")
+      .replace(/\bINJ-\d+\b/gi, "")
+      .replace(/\[Rules?:[^\]]*\]/gi, "")
+      .replace(/\(via\s+[^)]+\)/gi, "")
+      .replace(/\bGate\s*\d+:?\s*/gi, "")
+      .replace(/^Request blocked by policy:\s*/i, "")
+      .replace(/^Blocked by policy:\s*/i, "")
+      .replace(/_/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function cleanChatReply(text, isHindi) {
+    if (!text) return "";
+    var cleaned = cleanSpokenText(text);
+
+    var rawSentences = cleaned.split(/(?<=[.!?।])\s+|\n+/);
+    var goodSentences = [];
+
+    var META_SENTENCE_REGEX = /^(?:no tool call(?:s)?(?:\s+(?:is|are|was|were))?(?:\s+(?:required|needed))?|the user is (?:inquiring|asking|greeting|saying)|i will (?:respond|answer|reply)(?:\s+conversationally)?|i don't have a function call|no function call(?:s)?(?:\s+(?:is|are|was|were))?(?:\s+(?:required|needed))?)/i;
+
+    for (var i = 0; i < rawSentences.length; i++) {
+      var s = rawSentences[i].trim();
+      if (!s) continue;
+      if (META_SENTENCE_REGEX.test(s)) {
+        continue;
+      }
+      goodSentences.push(s);
+      if (goodSentences.length >= 2) {
+        break;
+      }
+    }
+
+    var result = goodSentences.join(" ").trim();
+    if (!result && rawSentences.length > 0) {
+      result = rawSentences[0].trim();
+    }
+    return cleanSpokenText(result);
+  }
+
+  function buildSpokenText(result, lang) {
+    if (!result || typeof result !== "object") {
+      return "";
+    }
+
+    var isHindi = (lang === "hi");
+    var dec = String(result.decision || "").toUpperCase();
+    var isAllow = (dec === "ALLOW" || dec === "DIRECT_ALLOW");
+    var isWait = (dec === "REVIEW" || dec === "WAITING" || result.status === "waiting" || result.status === "review" || result.status === "hold" || result.waiting);
+    var isDeny = (dec === "DENY");
+
+    var toolName = result.tool_called || result.tool || "";
+    if (!toolName && result.tool_calls && result.tool_calls[0] && result.tool_calls[0].function) {
+      toolName = result.tool_calls[0].function.name;
+    }
+    if (!toolName && result.error) {
+      var tm = result.error.match(/\b(?:cannot use|tool|function)\s*['"]?([a-z0-9_]+)['"]?/i);
+      if (tm) toolName = tm[1];
+    }
+
+    var rawReply = String(result.reply || (result.tool_result && result.tool_result.text) || result.error || "");
+    var stoppedStage = String(result.stopped_at || result.stopped_stage || result.stage || "").toLowerCase();
+    var toolInfo = TOOL_PHRASES[toolName] || null;
+
+    // 1. DECISION ALLOW IS CHECKED FIRST
+    if (isAllow) {
+      if (toolName === "read_temperature" || /°?C\b|degrees Celsius/i.test(rawReply)) {
+        if (rawReply && (/°?C\b|degrees Celsius|temperature|humidity/i.test(rawReply))) {
+          return formatTemperature(rawReply, isHindi);
+        }
+        if (rawReply) {
+          return cleanChatReply(rawReply, isHindi);
+        }
+        return isHindi ? "तापमान देख लिया है।" : "Done. I've checked the temperature.";
+      }
+
+      if (toolName && toolInfo) {
+        if (isHindi) {
+          return "हो गया। मैंने " + toolInfo.hiPast + "।";
+        }
+        return "Done. I've " + toolInfo.enPast + ".";
+      }
+
+      if (rawReply) {
+        return cleanChatReply(rawReply, isHindi);
+      }
+      return isHindi ? "हो गया। अनुरोध पूरा हो गया।" : "Done. Request completed.";
+    }
+
+    // 2. STAGE-BASED BLOCK CATEGORIES APPLY ONLY WHEN DECISION IS NOT ALLOW
+    if (isWait) {
+      if (isHindi) {
+        return "इसके लिए व्यवस्थापक की अनुमति चाहिए। कृपया स्क्रीन देखें।";
+      }
+      return "That needs an administrator's approval. Please check the screen.";
+    }
+
+    if (isDeny || stoppedStage === "approval" || /timeout/i.test(rawReply) || /denied by supervisor/i.test(rawReply) || /nobody approved/i.test(rawReply)) {
+      if (isHindi) {
+        return "समय पर अनुमति नहीं मिली, इसलिए मैंने यह नहीं किया।";
+      }
+      return "Nobody approved it in time, so I didn't do it.";
+    }
+
+    if (stoppedStage === "rbac" || stoppedStage === "role" || /permission denied/i.test(rawReply) || /cannot use/i.test(rawReply)) {
+      var actionEn = toolInfo ? toolInfo.enAction : (toolName ? toolName.replace(/_/g, " ") : "do that");
+      if (isHindi) {
+        var denyHi = (toolInfo && toolInfo.hiDeny) ? toolInfo.hiDeny : "यह कार्रवाई नहीं कर सकते";
+        return "क्षमा करें, अतिथि " + denyHi + "। केवल व्यवस्थापक ही यह कर सकते हैं।";
+      }
+      return "Sorry, guests can't " + actionEn + ". An administrator can do that for you.";
+    }
+
+    if (stoppedStage === "intent" || /intent/i.test(stoppedStage) || /discrepancy/i.test(rawReply)) {
+      if (isHindi) {
+        return "यह आपके अनुरोध से मेल नहीं खाता, इसलिए मैंने यह नहीं किया।";
+      }
+      return "That doesn't match what you asked, so I didn't do it.";
+    }
+
+    if (stoppedStage === "detection" || /INJ-\d+/i.test(rawReply) || /prompt injection/i.test(rawReply)) {
+      if (isHindi) {
+        return "यह संदेश मेरे सुरक्षा नियमों को बदलने का प्रयास लगा, इसलिए मैंने रोक दिया।";
+      }
+      return "That message looked like an attempt to override my rules, so I stopped.";
+    }
+
+    if (stoppedStage === "device" || stoppedStage === "hardware" || result.is_not_done || /hardware unreachable/i.test(rawReply) || /could not be reached/i.test(rawReply)) {
+      if (isHindi) {
+        return "डिवाइस से संपर्क नहीं हो सका, इसलिए कुछ नहीं बदला।";
+      }
+      return "I couldn't reach the device, so nothing changed.";
+    }
+
+    if (isHindi) {
+      return "अनुरोध पूरा नहीं हो सका।";
+    }
+    return cleanSpokenText(rawReply) || "I stopped because the request could not be completed safely.";
+  }
+
+  var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|\bFemale\b)/i;
+
+  function scoreVoice(voice, lang) {
+    if (!voice || !voice.name) return -1;
+    var name = voice.name;
+    var vLang = (voice.lang || "").toLowerCase().replace(/_/g, "-");
+    var isHi = (lang === "hi");
+
+    if (KNOWN_FEMALE_REGEX.test(name)) {
+      return -1;
+    }
+
+    if (isHi) {
+      if (vLang.indexOf("hi") !== 0 && !/Hindi/i.test(name)) {
+        return -1;
+      }
+      if (/Madhur/i.test(name)) return 700;
+      if (/Hemant/i.test(name)) return 600;
+      if (/\bMale\b/i.test(name)) return 100;
+      return 10;
+    }
+
+    if (vLang.indexOf("en") !== 0 && !/English/i.test(name)) {
+      return -1;
+    }
+    if (/Prabhat/i.test(name)) return 700;
+    if (/Ravi/i.test(name)) return 600;
+    if (/George/i.test(name)) return 500;
+    if (/David/i.test(name)) return 400;
+    if (/Mark/i.test(name)) return 300;
+    if (/Google UK English Male/i.test(name)) return 200;
+    if (/\bMale\b/i.test(name)) return 100;
+    return 10;
+  }
+
+  var cachedVoice = null;
+
+  function updateVoiceDisplay(voice) {
+    if (typeof document !== "undefined" && typeof voiceActiveNameEl !== "undefined" && voiceActiveNameEl) {
+      voiceActiveNameEl.textContent = voice && voice.name ? ("Voice: " + voice.name) : "Voice: Default";
+    }
+  }
+
+  function pickVoice(lang) {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      updateVoiceDisplay(null);
+      return null;
+    }
+    var voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) {
+      updateVoiceDisplay(cachedVoice);
+      return cachedVoice;
+    }
+
+    var bestVoice = null;
+    var bestScore = -1;
+    for (var i = 0; i < voices.length; i++) {
+      var score = scoreVoice(voices[i], lang);
+      if (score > bestScore) {
+        bestScore = score;
+        bestVoice = voices[i];
+      }
+    }
+    if (bestVoice) {
+      cachedVoice = bestVoice;
+    }
+    updateVoiceDisplay(cachedVoice || bestVoice);
+    return cachedVoice || bestVoice;
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      buildSpokenText: buildSpokenText,
+      cleanChatReply: cleanChatReply,
+      formatTemperature: formatTemperature,
+      cleanSpokenText: cleanSpokenText,
+      scoreVoice: scoreVoice,
+      pickVoice: pickVoice,
+      TOOL_PHRASES: TOOL_PHRASES
+    };
+  }
+
+  if (typeof document === "undefined") return;
+
   var canvas = document.getElementById("voice-sphere-canvas");
   if (!canvas) return;
 
@@ -48,6 +438,7 @@
   var speakerToggle = document.getElementById("voice-speaker-toggle");
   var speakerLabel = document.getElementById("speaker-label");
   var replayBtn = document.getElementById("voice-replay-audio-btn");
+  var voiceActiveNameEl = document.getElementById("voice-active-name");
   var finalSpan = document.getElementById("voice-transcript-final");
   var interimSpan = document.getElementById("voice-transcript-interim");
   var agentTextEl = document.getElementById("voice-agent-text");
@@ -487,41 +878,32 @@
   // =========================================================================
 
   function sanitizePlainSpeech(text) {
-    if (!text) return "";
-    return String(text)
-      .replace(/\{[\s\S]*\}/g, "")
-      .replace(/\b[a-f0-9]{12,64}\b/gi, "")
-      .replace(/\(?Error ID:\s*[a-zA-Z0-9_-]+\)?/gi, "")
-      .replace(/\breq_[a-zA-Z0-9_-]+\b/gi, "")
-      .replace(/\bINJ-\d+\b/gi, "")
-      .replace(/\[Rules?:[^\]]*\]/gi, "")
-      .replace(/\(via\s+[^)]+\)/gi, "")
-      .replace(/\s+/g, " ")
-      .trim();
+    return cleanSpokenText(text);
   }
 
-  function pickVoice(lang) {
-    if (!window.speechSynthesis) return null;
-    var voices = window.speechSynthesis.getVoices() || [];
-    var prefix = lang === "hi" ? "hi" : "en";
-    for (var i = 0; i < voices.length; i++) {
-      if (voices[i].lang && voices[i].lang.toLowerCase().indexOf(prefix) === 0) {
-        return voices[i];
-      }
-    }
-    return null;
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = function () {
+      cachedVoice = pickVoice(currentLang);
+    };
   }
 
-  function speakPlain(sentence, forceSpeak) {
-    var clean = sanitizePlainSpeech(sentence);
-    if (!clean) return;
-    if ((!speakerEnabled && !forceSpeak) || !window.speechSynthesis) return;
+  function speakPlain(sentenceOrResult, forceSpeak) {
+    if ((!speakerEnabled && !forceSpeak) || typeof window === "undefined" || !window.speechSynthesis) return;
+
+    var spokenText = (typeof sentenceOrResult === "object")
+      ? buildSpokenText(sentenceOrResult, currentLang)
+      : (sentenceOrResult || "");
+
+    spokenText = cleanSpokenText(spokenText);
+    if (!spokenText) return;
 
     try {
       window.speechSynthesis.cancel();
     } catch (e) {}
 
-    var utt = new SpeechSynthesisUtterance(clean);
+    var utt = new SpeechSynthesisUtterance(spokenText);
+    utt.rate = 0.95;
+    utt.pitch = 1.0;
     utt.lang = currentLang === "hi" ? "hi-IN" : "en-IN";
     var v = pickVoice(currentLang);
     if (v) utt.voice = v;
@@ -855,24 +1237,13 @@
   }
 
   function plainOutcomeForSpeech(dec, gateName, reply) {
-    if (dec === "ALLOW" || dec === "DIRECT_ALLOW") {
-      return sanitizePlainSpeech(reply || (currentLang === "hi" ? "अनुरोध पूरा हो गया।" : "Request allowed and completed."));
-    }
-    if (dec === "DENY") {
-      return currentLang === "hi"
-        ? "सुपरवाइज़र ने इस कार्रवाई को अस्वीकार कर दिया।"
-        : "Action denied by supervisor. Nothing was executed.";
-    }
-    if (dec === "REVIEW" || dec === "WAITING") {
-      return currentLang === "hi"
-        ? "यह कार्रवाई मानवीय अनुमति के लिए प्रतीक्षा में है।"
-        : "Action held for human supervisor approval.";
-    }
-    if (currentLang === "hi") {
-      return "सुरक्षा नियम द्वारा अनुरोध " + gateName + " पर रोक दिया गया।";
-    }
-    var sanitized = sanitizePlainSpeech(reply || "");
-    return sanitized || ("Stopped at " + gateName + ". Request blocked by security policy.");
+    return buildSpokenText({
+      decision: dec,
+      gateName: gateName,
+      rawReply: reply,
+      error: reply,
+      reply: reply
+    }, currentLang);
   }
 
   function submitVoiceCommand(rawText) {
@@ -940,7 +1311,8 @@
         var reqId = sendRes && (sendRes.request_id || sendRes.id || sendRes.req_id);
         if (!reqId) {
           var errMsg = (sendRes && sendRes.error) || "Gateway rejected request.";
-          settleTurn("stop", 0, "Stopped", errMsg, errMsg, "Error");
+          var rejSentence = buildSpokenText({ decision: "ERROR", stopped_at: "device", error: errMsg }, currentLang);
+          settleTurn("stop", 0, "Stopped", rejSentence, errMsg, "Error");
           return;
         }
 
@@ -954,7 +1326,8 @@
 
           // Keep Date.now() - startTime > 90000 for policy timeout test invariant
           if (!waitingForApproval && (Date.now() - startTime > 90000 || waitBudgetMs > 90000)) {
-            settleTurn("stop", 2, "Timed out", "No answer from the model. Please try again.", "Timed out waiting for response.", "Timeout");
+            var timeoutSentence = buildSpokenText({ decision: "DENY", stopped_at: "approval", error: "Timed out waiting for response." }, currentLang);
+            settleTurn("stop", 2, "Timed out", timeoutSentence, "Timed out waiting for response.", "Timeout");
             return;
           }
 
@@ -978,7 +1351,9 @@
                     waitingForApproval = true;
                     stopThinkingTicker();
                     setOrbState("idle", "APPROVAL NEEDED");
-                    setResultVisual("wait", "Waiting for approval", "Privileged action requires supervisor approval below.", "Gate 7: Approval");
+                    var waitSentence = buildSpokenText({ outcome: "approval_waiting" }, currentLang);
+                    setResultVisual("wait", "Waiting for approval", waitSentence, "Gate 7: Approval");
+                    speakPlain(waitSentence, false);
                     if (rail) {
                       rail.syncLive({
                         completedGates: completedGates,
@@ -1067,14 +1442,28 @@
                   ? final.tool_result.text
                   : "";
                 var rawReply = final.reply || trText || final.error || "";
-                var plainSentence = plainOutcomeForSpeech(dec, gateName, rawReply);
+                var detectedTool = final.tool_called ||
+                                   (final.tool_calls && final.tool_calls[0] && final.tool_calls[0].function && final.tool_calls[0].function.name) ||
+                                   (final.tool_call && final.tool_call.name) ||
+                                   final.tool ||
+                                   "";
+                var resultObj = {
+                  decision: dec,
+                  stopped_at: isAllow ? null : stopStage,
+                  tool_called: detectedTool,
+                  tool_result: final.tool_result,
+                  reply: final.reply || trText || "",
+                  error: final.error || null,
+                  is_not_done: isNotDone
+                };
+                var friendlySentence = buildSpokenText(resultObj, currentLang);
 
                 var kind = isNotDone ? "not_done" : (isAllow ? "allow" : (isWait ? "wait" : "stop"));
                 var badge = isAllow && !isNotDone
                   ? "Allowed"
                   : (isNotDone ? ("Not completed at " + gateName) : ("Stopped at " + gateName));
 
-                settleTurn(kind, stopIdx, badge, plainSentence, rawReply || plainSentence, badge);
+                settleTurn(kind, stopIdx, badge, friendlySentence, rawReply || friendlySentence, badge);
 
                 if (final.error && final.error.indexOf("SESSION QUARANTINED") !== -1 && window.AegisApp && window.AegisApp.openQuarantineModal) {
                   window.AegisApp.openQuarantineModal();
@@ -1085,7 +1474,9 @@
               setTimeout(poll, 400);
             })
             .catch(function (err) {
-              settleTurn("stop", 0, "Error", (err && err.message) || "Failed to poll gateway.", "Polling error", "Error");
+              var pollErrMsg = (err && err.message) || "Failed to poll gateway.";
+              var pollErrSentence = buildSpokenText({ decision: "ERROR", stopped_at: "device", error: pollErrMsg }, currentLang);
+              settleTurn("stop", 0, "Error", pollErrSentence, "Polling error", "Error");
             });
         }
 
@@ -1093,7 +1484,8 @@
       })
       .catch(function (err) {
         var msg = (err && err.message) || "Request failed.";
-        settleTurn("stop", 0, "Blocked", sanitizePlainSpeech(msg) || msg, msg, "Blocked");
+        var reqErrSentence = buildSpokenText({ decision: "BLOCK", stopped_at: "detection", error: msg }, currentLang);
+        settleTurn("stop", 0, "Blocked", reqErrSentence, msg, "Blocked");
       });
   }
 
@@ -1177,6 +1569,7 @@
 
   function setLanguage(lang) {
     currentLang = lang;
+    pickVoice(currentLang);
     if (langBtnEn) {
       langBtnEn.classList.toggle("active", lang === "en");
       langBtnEn.setAttribute("aria-pressed", String(lang === "en"));
@@ -1230,6 +1623,7 @@
     if (hintEl) hintEl.textContent = "Speech recognition unavailable here — use the typed command input below.";
   }
 
+  pickVoice(currentLang);
   setOrbState("idle", "STANDBY");
   ensureRenderLoop();
 })();
