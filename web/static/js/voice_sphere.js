@@ -1373,7 +1373,14 @@
               }
 
               if (!pollRes.final && !waitingForApproval && rail) {
-                if (pollActiveStage === "llm" || pollActiveGate === 2) {
+                if (pollRes.status === "queued" || (steps.length === 0 && pollActiveGate < 0)) {
+                  rail.syncLive({
+                    completedGates: [],
+                    activeGate: 0,
+                    waiting: false,
+                    captionParts: [{ text: "Waiting for security worker…" }]
+                  });
+                } else if (pollActiveStage === "llm" || pollActiveGate === 2) {
                   if (activeStage !== "llm") {
                     activeStage = "llm";
                     thinkingStartMs = Date.now();
@@ -1484,8 +1491,8 @@
       })
       .catch(function (err) {
         var msg = (err && err.message) || "Request failed.";
-        var reqErrSentence = buildSpokenText({ decision: "BLOCK", stopped_at: "detection", error: msg }, currentLang);
-        settleTurn("stop", 0, "Blocked", reqErrSentence, msg, "Blocked");
+        var reqErrSentence = buildSpokenText({ decision: "ERROR", stopped_at: "device", error: msg }, currentLang);
+        settleTurn("stop", 0, "Error", reqErrSentence, msg, "Error");
       });
   }
 
