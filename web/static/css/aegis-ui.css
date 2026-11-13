@@ -1696,6 +1696,15 @@ body:has(.login-layout) {
   flex-wrap: wrap;
 }
 
+.voice-voice-meta {
+  text-align: center;
+  margin-top: 6px;
+  min-height: 18px;
+}
+.voice-voice-meta:empty {
+  display: none;
+}
+
 .voice-hint-text {
   font-size: .8125rem;
   color: var(--ink-3);
@@ -2110,6 +2119,9 @@ body:has(.login-layout) {
 }
 .voice-controls-bar {
   margin-top: 10px;
+}
+.voice-voice-meta {
+  margin-top: 4px;
 }
 .voice-hint-text {
   margin-top: 6px;
