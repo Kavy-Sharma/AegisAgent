@@ -1735,12 +1735,29 @@ body:has(.login-layout) {
 }
 
 .voice-voice-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   text-align: center;
   margin-top: 6px;
-  min-height: 18px;
+  min-height: 22px;
+  flex-wrap: wrap;
 }
-.voice-voice-meta:empty {
-  display: none;
+.voice-picker-select {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  max-width: 260px;
+  cursor: pointer;
+}
+.voice-picker-select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .voice-hint-text {

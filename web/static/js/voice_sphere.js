@@ -339,7 +339,7 @@
     return cleanSpokenText(rawReply) || "I stopped because the request could not be completed safely.";
   }
 
-  var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|Jenny|Aria|Sonia|Mia|Libby|Maisie|Natasha|Clara|Emma|Samantha|Victoria|Karen|Moira|Tessa|Veena|Lekha|Aditi|\bFemale\b|\bWoman\b|\bGirl\b)/i;
+  var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|Jenny|Aria|Sonia|Mia|Libby|Maisie|Natasha|Clara|Emma|Samantha|Victoria|Karen|Moira|Tessa|Veena|Lekha|Aditi|Ava|Michelle|\bAna\b|Elsie|Hollie|\bFemale\b|\bWoman\b|\bGirl\b)/i;
 
   function scoreVoice(voice, lang) {
     if (!voice || !voice.name) return -1;
@@ -364,25 +364,70 @@
       return 10;
     }
 
+    // English check
     if (vLang.indexOf("en") !== 0 && !/English/i.test(name)) {
       return -1;
     }
-    if (/Prabhat/i.test(name)) return isNatural ? 950 : 750;
-    if (/Neerav/i.test(name)) return isNatural ? 920 : 720;
-    if (/George/i.test(name)) return isNatural ? 890 : 690;
-    if (/Ryan|Guy|Christopher/i.test(name)) return isNatural ? 860 : 660;
-    if (/Ravi/i.test(name)) return 650;
-    if (/Google UK English Male/i.test(name)) return 600;
-    if (/David/i.test(name)) return 550;
-    if (/Mark/i.test(name)) return 500;
-    if (/Daniel|Rishi/i.test(name)) return 450;
-    if (isNatural && /\bMale\b/i.test(name)) return 400;
+
+    // Never pick a voice whose lang starts with en-IN unless no other English voice exists (score 1)
+    if (vLang.indexOf("en-in") === 0) {
+      return 1;
+    }
+
+    var isUsOrGb = (vLang.indexOf("en-us") === 0 || vLang.indexOf("en-gb") === 0);
+
+    // Rank high to low: Guy, Christopher, Ryan, Eric, Andrew, Brian, Roger, Steffan (Natural/Online, en-US or en-GB)
+    if (/\bGuy\b/i.test(name)) return (isNatural && isUsOrGb) ? 1000 : (isNatural ? 950 : 890);
+    if (/\bChristopher\b/i.test(name)) return (isNatural && isUsOrGb) ? 990 : (isNatural ? 940 : 880);
+    if (/\bRyan\b/i.test(name)) return (isNatural && isUsOrGb) ? 980 : (isNatural ? 930 : 870);
+    if (/\bEric\b/i.test(name)) return (isNatural && isUsOrGb) ? 970 : (isNatural ? 920 : 860);
+    if (/\bAndrew\b/i.test(name)) return (isNatural && isUsOrGb) ? 960 : (isNatural ? 910 : 850);
+    if (/\bBrian\b/i.test(name)) return (isNatural && isUsOrGb) ? 950 : (isNatural ? 900 : 840);
+    if (/\bRoger\b/i.test(name)) return (isNatural && isUsOrGb) ? 940 : (isNatural ? 890 : 830);
+    if (/\bSteffan\b/i.test(name)) return (isNatural && isUsOrGb) ? 930 : (isNatural ? 880 : 820);
+
+    // Then "Google UK English Male"
+    if (/Google UK English Male/i.test(name)) {
+      return 800;
+    }
+
+    // Then David, Mark, George
+    if (/\bDavid\b/i.test(name)) return isNatural ? 770 : 750;
+    if (/\bMark\b/i.test(name)) return isNatural ? 740 : 720;
+    if (/\bGeorge\b/i.test(name)) return isNatural ? 710 : 690;
+
+    // Then any other male-named English voice
+    if (/\b(?:Male|Daniel|Oliver|Arthur|James|Thomas|William|Michael|Paul|Richard|Charles|Edward|Henry|Jack|Harry|Jacob|Alfie|Noah|Leo|Oscar|Archie|Logan|Lucas|Ethan|Mason|Harrison|Freddie|Isaac|Jameson)\b/i.test(name)) {
+      return isNatural ? 600 : 500;
+    }
+
     if (isNatural) return 300;
-    if (/\bMale\b/i.test(name)) return 200;
-    return 10;
+    return 50;
   }
 
   var cachedVoice = null;
+  var STORAGE_KEY_VOICE = "aegis_aura_voice";
+
+  function getSavedVoiceName() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        return localStorage.getItem(STORAGE_KEY_VOICE);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function saveVoiceName(name) {
+    try {
+      if (typeof localStorage !== "undefined") {
+        if (name) {
+          localStorage.setItem(STORAGE_KEY_VOICE, name);
+        } else {
+          localStorage.removeItem(STORAGE_KEY_VOICE);
+        }
+      }
+    } catch (e) {}
+  }
 
   function updateVoiceDisplay(voice) {
     if (typeof document !== "undefined" && typeof voiceActiveNameEl !== "undefined" && voiceActiveNameEl) {
@@ -390,31 +435,85 @@
     }
   }
 
-  function pickVoice(lang) {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      updateVoiceDisplay(null);
-      return null;
+  function rebuildVoicePicker(voices, selectedVoice) {
+    if (typeof document === "undefined" || typeof voicePickerEl === "undefined" || !voicePickerEl) return;
+    if (currentLang !== "en") {
+      voicePickerEl.hidden = true;
+      return;
     }
-    var voices = window.speechSynthesis.getVoices() || [];
+    voicePickerEl.hidden = false;
+
+    while (voicePickerEl.firstChild) {
+      voicePickerEl.removeChild(voicePickerEl.firstChild);
+    }
+
+    var enVoices = [];
+    for (var i = 0; i < voices.length; i++) {
+      var v = voices[i];
+      var sc = scoreVoice(v, "en");
+      if (sc > 0) {
+        enVoices.push({ voice: v, score: sc });
+      }
+    }
+
+    enVoices.sort(function (a, b) {
+      return b.score - a.score;
+    });
+
+    for (var j = 0; j < enVoices.length; j++) {
+      var opt = document.createElement("option");
+      opt.value = enVoices[j].voice.name;
+      opt.textContent = enVoices[j].voice.name;
+      if (selectedVoice && enVoices[j].voice.name === selectedVoice.name) {
+        opt.selected = true;
+      }
+      voicePickerEl.appendChild(opt);
+    }
+
+    if (selectedVoice) {
+      voicePickerEl.value = selectedVoice.name;
+    }
+  }
+
+  function pickVoice(lang, optVoices) {
+    var voices = optVoices || ((typeof window !== "undefined" && window.speechSynthesis) ? (window.speechSynthesis.getVoices() || []) : []);
     if (!voices.length) {
       updateVoiceDisplay(cachedVoice);
       return cachedVoice;
     }
 
-    var bestVoice = null;
-    var bestScore = -1;
-    for (var i = 0; i < voices.length; i++) {
-      var score = scoreVoice(voices[i], lang);
-      if (score > bestScore) {
-        bestScore = score;
-        bestVoice = voices[i];
+    var chosenVoice = null;
+    var savedName = getSavedVoiceName();
+
+    if (lang === "en" && savedName) {
+      for (var s = 0; s < voices.length; s++) {
+        if (voices[s].name === savedName && scoreVoice(voices[s], "en") > 0) {
+          chosenVoice = voices[s];
+          break;
+        }
       }
     }
-    if (bestVoice) {
-      cachedVoice = bestVoice;
+
+    if (!chosenVoice) {
+      var bestScore = -1;
+      for (var i = 0; i < voices.length; i++) {
+        var score = scoreVoice(voices[i], lang);
+        if (score > bestScore) {
+          bestScore = score;
+          chosenVoice = voices[i];
+        }
+      }
     }
-    updateVoiceDisplay(cachedVoice || bestVoice);
-    return cachedVoice || bestVoice;
+
+    if (chosenVoice) {
+      cachedVoice = chosenVoice;
+    }
+
+    updateVoiceDisplay(cachedVoice || chosenVoice);
+    if (!optVoices) {
+      rebuildVoicePicker(voices, cachedVoice || chosenVoice);
+    }
+    return cachedVoice || chosenVoice;
   }
 
   if (typeof module !== "undefined" && module.exports) {
@@ -473,6 +572,7 @@
   var speakerLabel = document.getElementById("speaker-label");
   var replayBtn = document.getElementById("voice-replay-audio-btn");
   var voiceActiveNameEl = document.getElementById("voice-active-name");
+  var voicePickerEl = document.getElementById("voice-picker");
   var finalSpan = document.getElementById("voice-transcript-final");
   var interimSpan = document.getElementById("voice-transcript-interim");
   var agentTextEl = document.getElementById("voice-agent-text");
@@ -578,6 +678,8 @@
   var isWaitingApproval = false;
   var settledKind = null; // 'allow' | 'stop' | 'wait' | 'not_done' | null
   var stoppedGateIdx = -1;
+  var isRingNeutralIdle = false;
+  var ringResetTimer = null;
 
   // Interactive pointer tracking
   var coreLeanX = 0;
@@ -710,6 +812,9 @@
   }
 
   function getSegmentColor(idx, colors, nowSec) {
+    if (isRingNeutralIdle) {
+      return hexToRgba(colors.inkMuted, 0.45);
+    }
     if (stoppedGateIdx === idx && (settledKind === "stop" || settledKind === "not_done")) {
       return colors.stop;
     }
@@ -773,7 +878,9 @@
       var midAngle = segStart + segSweep / 2;
       var numX = cx + Math.cos(midAngle) * numRadius;
       var numY = cy + Math.sin(midAngle) * numRadius;
-      var numColor = (stoppedGateIdx === i && (settledKind === "stop" || settledKind === "not_done"))
+      var numColor = isRingNeutralIdle
+        ? hexToRgba(colors.inkMuted, 0.7)
+        : (stoppedGateIdx === i && (settledKind === "stop" || settledKind === "not_done"))
         ? colors.stop
         : (isWaitingApproval && i === 6)
         ? colors.wait
@@ -789,14 +896,16 @@
 
     // Static Soft Core (flat soft radial gradient, no gleam)
     var coreColor = colors.accent;
-    if (settledKind === "stop" || settledKind === "not_done") {
-      coreColor = colors.stop;
-    } else if (settledKind === "allow") {
-      coreColor = colors.ok;
-    } else if (currentState === "listening") {
-      coreColor = colors.ok;
-    } else if (currentState === "speaking") {
-      coreColor = colors.accent;
+    if (!isRingNeutralIdle) {
+      if (settledKind === "stop" || settledKind === "not_done") {
+        coreColor = colors.stop;
+      } else if (settledKind === "allow") {
+        coreColor = colors.ok;
+      } else if (currentState === "listening") {
+        coreColor = colors.ok;
+      } else if (currentState === "speaking") {
+        coreColor = colors.accent;
+      }
     }
 
     var r = baseCoreRadius;
@@ -904,7 +1013,9 @@
       var midAngle = segStart + segSweep / 2;
       var numX = cx + Math.cos(midAngle) * numRadius;
       var numY = cy + Math.sin(midAngle) * numRadius;
-      var numColor = (stoppedGateIdx === i && (settledKind === "stop" || settledKind === "not_done"))
+      var numColor = isRingNeutralIdle
+        ? hexToRgba(colors.inkMuted, 0.7)
+        : (stoppedGateIdx === i && (settledKind === "stop" || settledKind === "not_done"))
         ? colors.stop
         : (isWaitingApproval && i === 6)
         ? colors.wait
@@ -985,9 +1096,9 @@
       coreRadius = baseCoreRadius + speakingPulse * 16.0 + Math.sin(animTime * 4.0) * 4.0;
     } else {
       // Idle slow breathing
-      if (settledKind === "allow") {
+      if (!isRingNeutralIdle && settledKind === "allow") {
         coreColor = colors.ok;
-      } else if (settledKind === "stop" || settledKind === "not_done") {
+      } else if (!isRingNeutralIdle && (settledKind === "stop" || settledKind === "not_done")) {
         coreColor = colors.stop;
       } else {
         coreColor = colors.accent;
@@ -1278,11 +1389,11 @@
     } catch (e) {}
 
     var utt = new SpeechSynthesisUtterance(spokenText);
-    utt.rate = 0.95;
-    utt.pitch = 1.0;
-    utt.lang = currentLang === "hi" ? "hi-IN" : "en-IN";
     var v = pickVoice(currentLang);
     if (v) utt.voice = v;
+    utt.rate = 1.0;
+    utt.pitch = 1.0;
+    utt.lang = (v && v.lang) ? v.lang : (currentLang === "hi" ? "hi-IN" : "en-US");
 
     utt.onboundary = function () {
       triggerSpeakingBoundaryPulse();
@@ -1651,6 +1762,11 @@
     if (rail) rail.syncLive({ completedGates: [], activeGate: 0, captionParts: [{ text: "Checking " + stageLabels[0] + "…" }] });
 
     // Sync Aegis ring pipeline state
+    if (ringResetTimer) {
+      clearTimeout(ringResetTimer);
+      ringResetTimer = null;
+    }
+    isRingNeutralIdle = false;
     currentCompletedGates = [];
     currentActiveGate = 0;
     isWaitingApproval = false;
@@ -1687,6 +1803,25 @@
       updateRingCaption();
 
       if (approvalAlert && !waitingForApproval) approvalAlert.classList.add("is-hidden");
+
+      if (ringResetTimer) {
+        clearTimeout(ringResetTimer);
+        ringResetTimer = null;
+      }
+      isRingNeutralIdle = false;
+
+      // 5 s after a settled result, return ring and core to the neutral idle look (accent core, dim segments) unless a new turn has started
+      ringResetTimer = setTimeout(function () {
+        if (!isTurnRunning) {
+          isRingNeutralIdle = true;
+          if (currentState === "idle") {
+            setOrbState("idle", "STANDBY");
+          }
+          if (isReducedMotion()) {
+            drawStaticFrame();
+          }
+        }
+      }, 5000);
 
       if (rail) {
         rail.settle({
@@ -1981,6 +2116,48 @@
   if (replayBtn) {
     replayBtn.addEventListener("click", function () {
       if (lastPlainReply) speakPlain(lastPlainReply, true);
+    });
+  }
+
+  if (voicePickerEl) {
+    voicePickerEl.addEventListener("change", function () {
+      var chosenName = voicePickerEl.value;
+      if (!chosenName || typeof window === "undefined" || !window.speechSynthesis) return;
+      var voices = window.speechSynthesis.getVoices() || [];
+      var chosen = null;
+      for (var i = 0; i < voices.length; i++) {
+        if (voices[i].name === chosenName) {
+          chosen = voices[i];
+          break;
+        }
+      }
+      if (chosen) {
+        cachedVoice = chosen;
+        saveVoiceName(chosen.name);
+        updateVoiceDisplay(chosen);
+
+        try {
+          window.speechSynthesis.cancel();
+          var testUtt = new SpeechSynthesisUtterance("Hello, I'm Aura.");
+          testUtt.voice = chosen;
+          testUtt.lang = chosen.lang || "en-US";
+          testUtt.rate = 1.0;
+          testUtt.pitch = 1.0;
+          testUtt.onboundary = function () {
+            triggerSpeakingBoundaryPulse();
+          };
+          testUtt.onstart = function () { setOrbState("speaking", "SPEAKING"); };
+          testUtt.onend = function () {
+            speakingPulse = 0;
+            if (currentState === "speaking") setOrbState("idle", "STANDBY");
+          };
+          testUtt.onerror = function () {
+            speakingPulse = 0;
+            if (currentState === "speaking") setOrbState("idle", "STANDBY");
+          };
+          window.speechSynthesis.speak(testUtt);
+        } catch (e) {}
+      }
     });
   }
 

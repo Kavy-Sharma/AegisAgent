@@ -16,7 +16,7 @@
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
       </div>
       <div class="voice-notice-text">
-        <strong>Browser Speech Privacy Notice:</strong> Speech recognition and, when an online voice is used, speech output, may use the browser vendor's service.
+        <strong>Browser Speech Privacy Notice:</strong> Speech recognition and, when an online voice is used, speech output, may use the browser vendor's service. The AI model and device actions run locally; only spoken reply text may leave through an online voice.
       </div>
     </div>
     {% else %}
@@ -67,7 +67,10 @@
           <span>Replay reply</span>
         </button>
       </div>
-      <div class="voice-voice-meta mono muted font-sm" id="voice-active-name" title="Active speech voice"></div>
+      <div class="voice-voice-meta mono muted font-sm">
+        <span id="voice-active-name" title="Active speech voice">Voice: Default</span>
+        <select id="voice-picker" class="voice-picker-select" aria-label="Choose voice"></select>
+      </div>
 
       <div class="voice-hint-text" id="voice-instruction-hint">
         Click or hold microphone (or press Space) to speak.
