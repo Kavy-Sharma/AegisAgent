@@ -16,7 +16,7 @@
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
       </div>
       <div class="voice-notice-text">
-        <strong>Browser Speech Privacy Notice:</strong> Speech recognition uses the browser's speech service and may send audio to the browser vendor; not offline. Downstream AI reasoning and device actions stay local on AegisAgent.
+        <strong>Browser Speech Privacy Notice:</strong> Speech recognition and, when an online voice is used, speech output, may use the browser vendor's service.
       </div>
     </div>
     {% else %}
@@ -29,6 +29,8 @@
       </div>
     </div>
     {% endif %}
+
+    <div class="model-warm-notice muted font-sm" id="model-warm-notice" aria-live="polite"></div>
 
     <!-- Central Orb Stage -->
     <div class="voice-orb-card" id="voice-orb-card" data-state="idle">
@@ -43,7 +45,8 @@
       </div>
 
       <div class="voice-canvas-wrap" id="voice-canvas-wrap">
-        <canvas id="voice-sphere-canvas" width="300" height="200"></canvas>
+        <canvas id="voice-sphere-canvas" width="440" height="440" role="button" tabindex="0" aria-label="Aegis security core. Tap to talk."></canvas>
+        <div class="voice-ring-caption mono muted font-sm" id="voice-ring-caption" aria-live="polite">Tap to talk</div>
         <div class="voice-reduced-ring" id="voice-reduced-ring" aria-hidden="true"></div>
       </div>
 

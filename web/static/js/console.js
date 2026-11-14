@@ -625,6 +625,17 @@
     barRight.appendChild(btn);
   }
 
+  function updateModelWarmNotice(healthData) {
+    var noticeEl = document.getElementById("model-warm-notice");
+    if (!noticeEl) return;
+    var worker = (healthData && healthData.worker) || null;
+    if (worker && worker.model_warm === false) {
+      noticeEl.textContent = "Model is loading. The first reply can take up to 2 minutes.";
+    } else if (worker && worker.model_warm === true) {
+      noticeEl.textContent = "";
+    }
+  }
+
   function init() {
     stageLabels = resolveStageLabels();
     window.addEventListener("aegis:health", function (ev) {
@@ -632,6 +643,7 @@
       if (detail) {
         stageLabels = resolveStageLabels(detail.environment, detail.hardware_status);
         setAccountLocked(Boolean(detail.quarantined));
+        updateModelWarmNotice(detail);
       }
     });
     if (window.__aegisLastHealth) {
@@ -640,6 +652,7 @@
         window.__aegisLastHealth.hardware_status
       );
       setAccountLocked(Boolean(window.__aegisLastHealth.quarantined));
+      updateModelWarmNotice(window.__aegisLastHealth);
     }
     initNewSessionButton();
     initSuggestions();

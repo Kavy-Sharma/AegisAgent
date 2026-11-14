@@ -221,8 +221,9 @@
 
     var isHindi = (lang === "hi");
     var dec = String(result.decision || "").toUpperCase();
+    var outcome = String(result.outcome || "").toLowerCase();
     var isAllow = (dec === "ALLOW" || dec === "DIRECT_ALLOW");
-    var isWait = (dec === "REVIEW" || dec === "WAITING" || result.status === "waiting" || result.status === "review" || result.status === "hold" || result.waiting);
+    var isWait = (dec === "REVIEW" || dec === "WAITING" || outcome === "approval_waiting" || outcome === "wait" || result.status === "waiting" || result.status === "review" || result.status === "hold" || Boolean(result.waiting));
     var isDeny = (dec === "DENY");
 
     var toolName = result.tool_called || result.tool || "";
@@ -271,11 +272,35 @@
       return "That needs an administrator's approval. Please check the screen.";
     }
 
-    if (isDeny || stoppedStage === "approval" || /timeout/i.test(rawReply) || /denied by supervisor/i.test(rawReply) || /nobody approved/i.test(rawReply)) {
+    // Human denied
+    if (/denied by human operator/i.test(rawReply) || /denied by supervisor/i.test(rawReply) || (stoppedStage === "approval" && isDeny && !/timed?\s*out|timeout|nobody approved/i.test(rawReply))) {
+      if (isHindi) {
+        return "व्यवस्थापक ने इसे अस्वीकार कर दिया, इसलिए मैंने यह नहीं किया।";
+      }
+      return "Okay, the administrator declined it, so I didn't do it.";
+    }
+
+    // Approval timeout
+    if ((stoppedStage === "approval" || /approval/i.test(stoppedStage)) && (/timed?\s*out|timeout/i.test(rawReply) || /nobody approved/i.test(rawReply))) {
       if (isHindi) {
         return "समय पर अनुमति नहीं मिली, इसलिए मैंने यह नहीं किया।";
       }
       return "Nobody approved it in time, so I didn't do it.";
+    }
+
+    // Model timeout
+    if (stoppedStage === "llm" || stoppedStage === "model" || /timed?\s*out waiting for response/i.test(rawReply) || ((stoppedStage === "llm" || stoppedStage === "model") && /timed?\s*out|timeout/i.test(rawReply))) {
+      if (isHindi) {
+        return "मॉडल ने बहुत अधिक समय लिया, इसलिए कुछ नहीं किया गया। कृपया पुनः प्रयास करें।";
+      }
+      return "The model took too long, so nothing was done. Please try again.";
+    }
+
+    if (isDeny || /nobody approved/i.test(rawReply)) {
+      if (isHindi) {
+        return "व्यवस्थापक ने इसे अस्वीकार कर दिया, इसलिए मैंने यह नहीं किया।";
+      }
+      return "Okay, the administrator declined it, so I didn't do it.";
     }
 
     if (stoppedStage === "rbac" || stoppedStage === "role" || /permission denied/i.test(rawReply) || /cannot use/i.test(rawReply)) {
@@ -314,7 +339,7 @@
     return cleanSpokenText(rawReply) || "I stopped because the request could not be completed safely.";
   }
 
-  var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|\bFemale\b)/i;
+  var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|Jenny|Aria|Sonia|Mia|Libby|Maisie|Natasha|Clara|Emma|Samantha|Victoria|Karen|Moira|Tessa|Veena|Lekha|Aditi|\bFemale\b|\bWoman\b|\bGirl\b)/i;
 
   function scoreVoice(voice, lang) {
     if (!voice || !voice.name) return -1;
@@ -326,26 +351,34 @@
       return -1;
     }
 
+    var isNatural = /(?:Natural|Neural|Online)/i.test(name);
+
     if (isHi) {
       if (vLang.indexOf("hi") !== 0 && !/Hindi/i.test(name)) {
         return -1;
       }
-      if (/Madhur/i.test(name)) return 700;
-      if (/Hemant/i.test(name)) return 600;
-      if (/\bMale\b/i.test(name)) return 100;
+      if (/Madhur/i.test(name)) return isNatural ? 950 : 750;
+      if (/Hemant/i.test(name)) return isNatural ? 900 : 700;
+      if (isNatural) return 500;
+      if (/\bMale\b/i.test(name)) return 200;
       return 10;
     }
 
     if (vLang.indexOf("en") !== 0 && !/English/i.test(name)) {
       return -1;
     }
-    if (/Prabhat/i.test(name)) return 700;
-    if (/Ravi/i.test(name)) return 600;
-    if (/George/i.test(name)) return 500;
-    if (/David/i.test(name)) return 400;
-    if (/Mark/i.test(name)) return 300;
-    if (/Google UK English Male/i.test(name)) return 200;
-    if (/\bMale\b/i.test(name)) return 100;
+    if (/Prabhat/i.test(name)) return isNatural ? 950 : 750;
+    if (/Neerav/i.test(name)) return isNatural ? 920 : 720;
+    if (/George/i.test(name)) return isNatural ? 890 : 690;
+    if (/Ryan|Guy|Christopher/i.test(name)) return isNatural ? 860 : 660;
+    if (/Ravi/i.test(name)) return 650;
+    if (/Google UK English Male/i.test(name)) return 600;
+    if (/David/i.test(name)) return 550;
+    if (/Mark/i.test(name)) return 500;
+    if (/Daniel|Rishi/i.test(name)) return 450;
+    if (isNatural && /\bMale\b/i.test(name)) return 400;
+    if (isNatural) return 300;
+    if (/\bMale\b/i.test(name)) return 200;
     return 10;
   }
 
@@ -429,6 +462,7 @@
   // DOM Elements
   var orbCard = document.getElementById("voice-orb-card");
   var canvasWrap = document.getElementById("voice-canvas-wrap");
+  var ringCaption = document.getElementById("voice-ring-caption");
   var reducedRing = document.getElementById("voice-reduced-ring");
   var micTrigger = document.getElementById("voice-mic-trigger");
   var statusBadge = document.getElementById("orb-status-text");
@@ -524,31 +558,90 @@
   }
 
   // =========================================================================
-  // 1. Reactive 3D Particle Sphere (with AnalyserNode + reduced-motion ring)
+  // 1. Aegis Ring 2D Visualizer (Center Core + 9 Pipeline Gate Arc Segments)
   // =========================================================================
 
-  var numParticles = 240;
-  var particles = [];
-  var baseRadius = 74;
-  var rotX = 0.25;
-  var rotY = 0;
-  var fov = 260;
   var animTime = 0;
   var rafId = null;
+  var baseCoreRadius = 60;
+  var ringRadius = 146;
+  var outerHairlineRadius = 173;
+  var numRadius = 161;
+  var ringLineWidth = 9;
+  var gapAngle = 0.08; // gap between segments in radians (~4.5 deg)
+  var totalGapAngle = 9 * gapAngle;
+  var segSweep = (Math.PI * 2 - totalGapAngle) / 9;
 
-  var phiRatio = (1 + Math.sqrt(5)) / 2;
-  for (var idx = 0; idx < numParticles; idx++) {
-    var theta = (2 * Math.PI * idx) / phiRatio;
-    var phi = Math.acos(1 - (2 * (idx + 0.5)) / numParticles);
-    particles.push({
-      theta: theta,
-      phi: phi,
-      baseX: Math.sin(phi) * Math.cos(theta),
-      baseY: Math.cos(phi),
-      baseZ: Math.sin(phi) * Math.sin(theta),
-      phase: (idx * 0.37) % (Math.PI * 2),
-      variant: idx % 4
-    });
+  // Pipeline tracking state for the 9 gates
+  var currentCompletedGates = [];
+  var currentActiveGate = -1;
+  var isWaitingApproval = false;
+  var settledKind = null; // 'allow' | 'stop' | 'wait' | 'not_done' | null
+  var stoppedGateIdx = -1;
+
+  // Interactive pointer tracking
+  var coreLeanX = 0;
+  var coreLeanY = 0;
+  var targetLeanX = 0;
+  var targetLeanY = 0;
+  var hoveredSegment = -1;
+
+  // Dynamic animation triggers
+  var speakingPulse = 0;
+  var shakeTimer = 0;
+  var shakeX = 0;
+  var shakeY = 0;
+  var allowedRippleProgress = 0;
+  var micRipples = [];
+  var lastMicRippleTime = 0;
+
+  function triggerSpeakingBoundaryPulse() {
+    speakingPulse = 1.0;
+  }
+
+  function triggerBlockedShake() {
+    shakeTimer = 0.55;
+  }
+
+  function triggerAllowedRipple() {
+    allowedRippleProgress = 0.01;
+  }
+
+  function hexToRgba(hexOrCss, alpha) {
+    if (!hexOrCss) return "rgba(128, 128, 128, " + alpha + ")";
+    var str = hexOrCss.trim();
+    if (str.indexOf("rgb") === 0) {
+      return str.replace(/rgba?\(([^)]+)\)/, function (_, vals) {
+        var parts = vals.split(",");
+        return "rgba(" + parts[0].trim() + ", " + parts[1].trim() + ", " + parts[2].trim() + ", " + alpha + ")";
+      });
+    }
+    if (str.indexOf("#") === 0) {
+      var hex = str.slice(1);
+      if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+      }
+      var r = parseInt(hex.slice(0, 2), 16) || 0;
+      var g = parseInt(hex.slice(2, 4), 16) || 0;
+      var b = parseInt(hex.slice(4, 6), 16) || 0;
+      return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
+    }
+    return str;
+  }
+
+  function getThemeColors() {
+    var style = window.getComputedStyle(document.documentElement);
+    var isLight = document.documentElement.getAttribute("data-theme") === "light";
+    return {
+      isLight: isLight,
+      accent: style.getPropertyValue("--accent").trim() || "#2A55E5",
+      ok: style.getPropertyValue("--ok").trim() || "#0D684A",
+      stop: style.getPropertyValue("--stop").trim() || "#B91C1C",
+      wait: style.getPropertyValue("--wait").trim() || "#9A5A00",
+      line: style.getPropertyValue("--line").trim() || (isLight ? "#D9DEE7" : "#222B3B"),
+      ink: style.getPropertyValue("--ink").trim() || (isLight ? "#111827" : "#F5F7FA"),
+      inkMuted: style.getPropertyValue("--ink-3").trim() || (isLight ? "#5F6A7C" : "#8894A8")
+    };
   }
 
   function sampleMicLevel() {
@@ -567,169 +660,451 @@
       var rms = Math.sqrt(sumSq / freqData.length);
       rawLevel = Math.min(1, rms * 4.5);
     } else {
-      // Gentle fallback pulse when speech stub is used without live hardware audio stream
       rawLevel = 0.22 + 0.14 * Math.sin(animTime * 3.5);
     }
     smoothedMicLevel = smoothedMicLevel * 0.7 + rawLevel * 0.3;
     return smoothedMicLevel;
   }
 
-  function paletteForState(isLight, vIdx) {
+  function updateRingCaption() {
+    if (!ringCaption) return;
+    if (hoveredSegment >= 0 && hoveredSegment < 9) {
+      var sIdx = hoveredSegment;
+      var label = (stageLabels && stageLabels[sIdx]) ? stageLabels[sIdx] : ("Gate " + (sIdx + 1));
+      var statusText = "";
+      if (stoppedGateIdx === sIdx && (settledKind === "stop" || settledKind === "not_done")) {
+        statusText = "Stopped";
+      } else if (isWaitingApproval && sIdx === 6) {
+        statusText = "Waiting for approval";
+      } else if (settledKind === "allow" || currentCompletedGates.indexOf(sIdx) !== -1) {
+        statusText = "Passed";
+      } else if (currentActiveGate === sIdx) {
+        statusText = "Active";
+      }
+      ringCaption.textContent = "Gate " + (sIdx + 1) + ": " + label + (statusText ? " (" + statusText + ")" : "");
+      return;
+    }
+
     if (currentState === "listening") {
-      return [
-        [22, 163, 74],
-        [16, 185, 129],
-        [14, 165, 233],
-        [52, 211, 153]
-      ][vIdx];
+      ringCaption.textContent = currentLang === "hi" ? "सुन रहा हूँ… टैप करके पूरा करें" : "Listening… tap core to finish";
+    } else if (currentState === "thinking") {
+      ringCaption.textContent = currentLang === "hi" ? "सुरक्षा गेट्स का सत्यापन जारी है…" : "Verifying security gates…";
+    } else if (currentState === "speaking") {
+      ringCaption.textContent = currentLang === "hi" ? "ऑरा बोल रहा है…" : "Aura is speaking…";
+    } else {
+      ringCaption.textContent = currentLang === "hi" ? "बोलने के लिए टैप करें" : "Tap to talk";
     }
-    if (currentState === "thinking") {
-      return [
-        [37, 99, 235],
-        [6, 182, 212],
-        [56, 189, 248],
-        [99, 102, 241]
-      ][vIdx];
-    }
-    if (currentState === "speaking") {
-      return [
-        [124, 58, 237],
-        [14, 165, 233],
-        [168, 85, 247],
-        [20, 184, 166]
-      ][vIdx];
-    }
-    if (isLight) {
-      return [
-        [29, 78, 216],
-        [2, 132, 199],
-        [79, 70, 229],
-        [13, 148, 136]
-      ][vIdx];
-    }
-    return [
-      [56, 189, 248],
-      [96, 165, 250],
-      [167, 139, 250],
-      [45, 212, 191]
-    ][vIdx];
   }
 
-  function drawStaticCore() {
+  function syncCanvasDPR() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var rect = canvas.getBoundingClientRect();
+    var cssW = rect.width || 440;
+    var cssH = rect.height || 440;
+    var targetW = Math.round(cssW * dpr);
+    var targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+  }
+
+  function getSegmentColor(idx, colors, nowSec) {
+    if (stoppedGateIdx === idx && (settledKind === "stop" || settledKind === "not_done")) {
+      return colors.stop;
+    }
+    if (isWaitingApproval && idx === 6) {
+      var pulseA = 0.55 + 0.45 * Math.sin(nowSec * 6.0);
+      return hexToRgba(colors.wait, pulseA);
+    }
+    if (settledKind === "allow" || currentCompletedGates.indexOf(idx) !== -1) {
+      return colors.ok;
+    }
+    if (currentActiveGate === idx && !isWaitingApproval) {
+      var actA = 0.65 + 0.35 * Math.sin(nowSec * 5.0);
+      return hexToRgba(colors.accent, actA);
+    }
+    if (currentState === "thinking") {
+      var sweepPos = (animTime * 3.2) % 9;
+      var d = Math.abs(idx - sweepPos);
+      if (d > 4.5) d = 9 - d;
+      var intensity = Math.max(0, 1 - d * 0.9);
+      if (intensity > 0) {
+        return hexToRgba(colors.accent, 0.35 + intensity * 0.65);
+      }
+    }
+    return hexToRgba(colors.inkMuted, 0.45);
+  }
+
+  function drawStaticFrame() {
+    syncCanvasDPR();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    var cx = canvas.width / 2;
-    var cy = canvas.height / 2;
-    var isLight = document.documentElement.getAttribute("data-theme") === "light";
-    var rgb = paletteForState(isLight, 0);
-    var grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 100);
-    grad.addColorStop(0, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ", 0.85)");
-    grad.addColorStop(0.55, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ", 0.25)");
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = grad;
+    ctx.save();
+    ctx.scale(canvas.width / 440, canvas.height / 440);
+
+    var cx = 220;
+    var cy = 220;
+    var colors = getThemeColors();
+
+    // Outer hairline ring
     ctx.beginPath();
-    ctx.arc(cx, cy, 100, 0, Math.PI * 2);
+    ctx.arc(cx, cy, outerHairlineRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = hexToRgba(colors.line, colors.isLight ? 0.6 : 0.35);
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+
+    // 9 Arc Segments + Gate numbers
+    ctx.font = "600 10px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (var i = 0; i < 9; i++) {
+      var segStart = -Math.PI / 2 + (gapAngle / 2) + i * (segSweep + gapAngle);
+      var segEnd = segStart + segSweep;
+      var segColor = getSegmentColor(i, colors, 0);
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius, segStart, segEnd);
+      ctx.strokeStyle = segColor;
+      ctx.lineWidth = ringLineWidth;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      var midAngle = segStart + segSweep / 2;
+      var numX = cx + Math.cos(midAngle) * numRadius;
+      var numY = cy + Math.sin(midAngle) * numRadius;
+      var numColor = (stoppedGateIdx === i && (settledKind === "stop" || settledKind === "not_done"))
+        ? colors.stop
+        : (isWaitingApproval && i === 6)
+        ? colors.wait
+        : (settledKind === "allow" || currentCompletedGates.indexOf(i) !== -1)
+        ? colors.ok
+        : (currentActiveGate === i)
+        ? colors.accent
+        : hexToRgba(colors.inkMuted, 0.7);
+
+      ctx.fillStyle = numColor;
+      ctx.fillText(String(i + 1), numX, numY);
+    }
+
+    // Static Soft Core (flat soft radial gradient, no gleam)
+    var coreColor = colors.accent;
+    if (settledKind === "stop" || settledKind === "not_done") {
+      coreColor = colors.stop;
+    } else if (settledKind === "allow") {
+      coreColor = colors.ok;
+    } else if (currentState === "listening") {
+      coreColor = colors.ok;
+    } else if (currentState === "speaking") {
+      coreColor = colors.accent;
+    }
+
+    var r = baseCoreRadius;
+    var halo = ctx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 1.35);
+    halo.addColorStop(0, hexToRgba(coreColor, 0.22));
+    halo.addColorStop(1, hexToRgba(coreColor, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.35, 0, Math.PI * 2);
     ctx.fill();
+
+    var body = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    body.addColorStop(0, hexToRgba(coreColor, 0.95));
+    body.addColorStop(0.8, hexToRgba(coreColor, 0.82));
+    body.addColorStop(1, hexToRgba(coreColor, 0.35));
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   function renderFrame() {
     if (isReducedMotion()) {
-      drawStaticCore();
+      drawStaticFrame();
       rafId = null;
       return;
     }
 
+    syncCanvasDPR();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    var cx = canvas.width / 2;
-    var cy = canvas.height / 2;
-    var isLight = document.documentElement.getAttribute("data-theme") === "light";
-    var level = sampleMicLevel();
+    ctx.save();
+    ctx.scale(canvas.width / 440, canvas.height / 440);
 
-    var rotSpeed = 0.007;
-    var waveAmp = 8;
-    var waveFreq = 3.0;
-    var dynamicRadius = baseRadius;
+    var cx = 220;
+    var cy = 220;
+    var colors = getThemeColors();
+    var now = Date.now();
+    animTime += 0.035;
+
+    // Smooth pointer lean toward mouse
+    coreLeanX += (targetLeanX - coreLeanX) * 0.12;
+    coreLeanY += (targetLeanY - coreLeanY) * 0.12;
+
+    // Shake timer update
+    if (shakeTimer > 0) {
+      shakeTimer -= 0.025;
+      shakeX = Math.sin(shakeTimer * 50) * (shakeTimer * 12);
+      shakeY = Math.cos(shakeTimer * 40) * (shakeTimer * 5);
+      if (shakeTimer <= 0) {
+        shakeTimer = 0;
+        shakeX = 0;
+        shakeY = 0;
+      }
+    } else {
+      shakeX = 0;
+      shakeY = 0;
+    }
+
+    // Speaking boundary pulse decay
+    if (speakingPulse > 0.01) {
+      speakingPulse *= 0.90;
+    } else {
+      speakingPulse = 0;
+    }
+
+    var micLevel = sampleMicLevel();
+
+    // 1. Outer hairline ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerHairlineRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = hexToRgba(colors.line, colors.isLight ? 0.6 : 0.35);
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+
+    // 2. Draw 9 Arc Segments + Gate numbers
+    ctx.font = "600 10px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (var i = 0; i < 9; i++) {
+      var segStart = -Math.PI / 2 + (gapAngle / 2) + i * (segSweep + gapAngle);
+      var segEnd = segStart + segSweep;
+      var segColor = getSegmentColor(i, colors, animTime);
+      var isHover = (hoveredSegment === i);
+
+      if (isHover) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringRadius, segStart, segEnd);
+        ctx.strokeStyle = hexToRgba(segColor, 0.25);
+        ctx.lineWidth = ringLineWidth + 6;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius, segStart, segEnd);
+      ctx.strokeStyle = segColor;
+      ctx.lineWidth = isHover ? (ringLineWidth + 2) : ringLineWidth;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Tiny gate number outside segment center
+      var midAngle = segStart + segSweep / 2;
+      var numX = cx + Math.cos(midAngle) * numRadius;
+      var numY = cy + Math.sin(midAngle) * numRadius;
+      var numColor = (stoppedGateIdx === i && (settledKind === "stop" || settledKind === "not_done"))
+        ? colors.stop
+        : (isWaitingApproval && i === 6)
+        ? colors.wait
+        : (settledKind === "allow" || currentCompletedGates.indexOf(i) !== -1)
+        ? colors.ok
+        : (currentActiveGate === i)
+        ? colors.accent
+        : hexToRgba(colors.inkMuted, 0.7);
+
+      ctx.fillStyle = numColor;
+      ctx.fillText(String(i + 1), numX, numY);
+    }
+
+    // 3. Allowed Green Ripple (when settleTurn allow fires)
+    if (allowedRippleProgress > 0) {
+      allowedRippleProgress += 0.024;
+      var ripR = baseCoreRadius + (ringRadius + 30 - baseCoreRadius) * allowedRippleProgress;
+      var ripA = Math.max(0, (1 - allowedRippleProgress) * 0.85);
+      ctx.beginPath();
+      ctx.arc(cx, cy, ripR, 0, Math.PI * 2);
+      ctx.strokeStyle = hexToRgba(colors.ok, ripA);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      if (allowedRippleProgress >= 1) {
+        allowedRippleProgress = 0;
+      }
+    }
+
+    // 4. Listening Mic Ripples
+    var effCenterX = cx + coreLeanX + shakeX;
+    var effCenterY = cy + coreLeanY + shakeY;
 
     if (currentState === "listening") {
-      rotSpeed = 0.015 + level * 0.02;
-      waveAmp = 12 + level * 26;
-      waveFreq = 4.4;
-      dynamicRadius = baseRadius + level * 32;
+      if (micLevel > 0.12 && (now - lastMicRippleTime > 200)) {
+        micRipples.push({
+          r: baseCoreRadius + 2,
+          maxR: ringRadius - 6,
+          alpha: Math.min(0.65, micLevel * 1.3),
+          growth: 1.8 + micLevel * 2.8
+        });
+        lastMicRippleTime = now;
+      }
+    }
+
+    for (var m = micRipples.length - 1; m >= 0; m--) {
+      var mr = micRipples[m];
+      mr.r += mr.growth;
+      mr.alpha *= 0.94;
+      if (mr.r >= mr.maxR || mr.alpha < 0.02) {
+        micRipples.splice(m, 1);
+        continue;
+      }
+      ctx.beginPath();
+      ctx.arc(effCenterX, effCenterY, mr.r, 0, Math.PI * 2);
+      ctx.strokeStyle = hexToRgba(colors.ok, mr.alpha);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // 5. Center Soft Solid Core (flat soft radial gradient, no gleam)
+    var coreRadius = baseCoreRadius;
+    var coreColor = colors.accent;
+
+    if (shakeTimer > 0) {
+      coreColor = colors.stop;
+      coreRadius = baseCoreRadius + 3.0;
+    } else if (allowedRippleProgress > 0) {
+      coreColor = colors.ok;
+      coreRadius = baseCoreRadius + 2.5;
+    } else if (currentState === "listening") {
+      coreColor = colors.ok;
+      coreRadius = baseCoreRadius + micLevel * 16.0;
     } else if (currentState === "thinking") {
-      rotSpeed = 0.036;
-      waveAmp = 18;
-      waveFreq = 6.5;
-      dynamicRadius = baseRadius + 4 * Math.sin(animTime * 2.5);
+      coreColor = colors.accent;
+      coreRadius = baseCoreRadius + Math.sin(animTime * 4.5) * 4.0;
     } else if (currentState === "speaking") {
-      rotSpeed = 0.02;
-      waveAmp = 22;
-      waveFreq = 4.2;
-      dynamicRadius = baseRadius + 10 * Math.abs(Math.sin(animTime * 3.0));
+      coreColor = colors.accent; // Accent (lighter pulse), NOT amber!
+      coreRadius = baseCoreRadius + speakingPulse * 16.0 + Math.sin(animTime * 4.0) * 4.0;
+    } else {
+      // Idle slow breathing
+      if (settledKind === "allow") {
+        coreColor = colors.ok;
+      } else if (settledKind === "stop" || settledKind === "not_done") {
+        coreColor = colors.stop;
+      } else {
+        coreColor = colors.accent;
+      }
+      coreRadius = baseCoreRadius + Math.sin(animTime * 2.0) * 2.5;
     }
 
-    if (canvasWrap) {
-      canvasWrap.style.setProperty("--mic-level", level.toFixed(3));
-    }
-
-    var bloomRgb = paletteForState(isLight, 0);
-    var bloomRadius = Math.min(cx, cy) - 4;
-    var bloom = ctx.createRadialGradient(cx, cy, 14, cx, cy, bloomRadius);
-    bloom.addColorStop(0, "rgba(" + bloomRgb[0] + "," + bloomRgb[1] + "," + bloomRgb[2] + ", " + (isLight ? 0.16 : 0.14) + ")");
-    bloom.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = bloom;
+    // Soft outer halo
+    var haloGrad = ctx.createRadialGradient(effCenterX, effCenterY, coreRadius * 0.7, effCenterX, effCenterY, coreRadius * 1.35);
+    haloGrad.addColorStop(0, hexToRgba(coreColor, 0.22));
+    haloGrad.addColorStop(1, hexToRgba(coreColor, 0));
+    ctx.fillStyle = haloGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, bloomRadius, 0, Math.PI * 2);
+    ctx.arc(effCenterX, effCenterY, coreRadius * 1.35, 0, Math.PI * 2);
     ctx.fill();
 
-    rotY += rotSpeed;
-    rotX += rotSpeed * 0.32;
-    animTime += 0.04;
+    // Solid soft core body (flat soft gradient, no specular gleam)
+    var bodyGrad = ctx.createRadialGradient(effCenterX, effCenterY, 0, effCenterX, effCenterY, coreRadius);
+    bodyGrad.addColorStop(0, hexToRgba(coreColor, 0.95));
+    bodyGrad.addColorStop(0.8, hexToRgba(coreColor, 0.82));
+    bodyGrad.addColorStop(1, hexToRgba(coreColor, 0.35));
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.arc(effCenterX, effCenterY, coreRadius, 0, Math.PI * 2);
+    ctx.fill();
 
-    var projected = [];
-    for (var i = 0; i < numParticles; i++) {
-      var p = particles[i];
-      var disp = Math.sin(p.theta * waveFreq + animTime + p.phase) *
-                 Math.cos(p.phi * waveFreq - animTime * 0.8) * waveAmp;
-      var r = dynamicRadius + disp;
-      var x = p.baseX * r;
-      var y = p.baseY * r;
-      var z = p.baseZ * r;
-
-      var x1 = x * Math.cos(rotY) + z * Math.sin(rotY);
-      var z1 = -x * Math.sin(rotY) + z * Math.cos(rotY);
-      var y1 = y * Math.cos(rotX) - z1 * Math.sin(rotX);
-      var z2 = y * Math.sin(rotX) + z1 * Math.cos(rotX);
-
-      var scale = fov / (fov + z2 + 210);
-      var px = cx + x1 * scale;
-      var py = cy + y1 * scale;
-      var depth = Math.max(0.18, Math.min(1.0, (z2 + dynamicRadius) / (2 * dynamicRadius || 1)));
-      projected.push({ x: px, y: py, z: z2, scale: Math.max(0.25, scale), depth: depth, variant: p.variant });
-    }
-
-    projected.sort(function (a, b) { return b.z - a.z; });
-    for (var k = 0; k < projected.length; k++) {
-      var pt = projected[k];
-      var rgb = paletteForState(isLight, pt.variant);
-      var alpha = (isLight ? 0.35 : 0.3) + pt.depth * 0.65;
-      var rad = (1.6 + pt.depth * 2.2) * pt.scale;
-      ctx.fillStyle = "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + alpha.toFixed(2) + ")";
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
+    ctx.restore();
     rafId = window.requestAnimationFrame(renderFrame);
   }
 
   function ensureRenderLoop() {
     if (isReducedMotion()) {
-      drawStaticCore();
+      drawStaticFrame();
       return;
     }
-    if (!rafId) {
+    if (!rafId && !document.hidden) {
       rafId = window.requestAnimationFrame(renderFrame);
     }
   }
+
+  function getCanvasPointerPos(e) {
+    var rect = canvas.getBoundingClientRect();
+    var x = ((e.clientX - rect.left) / (rect.width || 1)) * 440;
+    var y = ((e.clientY - rect.top) / (rect.height || 1)) * 440;
+    return { x: x, y: y };
+  }
+
+  // Pointer & Touch Interaction
+  canvas.addEventListener("pointermove", function (e) {
+    var pos = getCanvasPointerPos(e);
+    var dx = pos.x - 220;
+    var dy = pos.y - 220;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+
+    // Lean core toward pointer
+    var maxLean = 10;
+    targetLeanX = (dist > 0) ? (dx / dist) * Math.min(dist * 0.08, maxLean) : 0;
+    targetLeanY = (dist > 0) ? (dy / dist) * Math.min(dist * 0.08, maxLean) : 0;
+
+    // Detect hovered ring segment
+    if (Math.abs(dist - ringRadius) <= 18) {
+      var angle = Math.atan2(dy, dx);
+      var normAngle = angle - (-Math.PI / 2);
+      while (normAngle < 0) normAngle += Math.PI * 2;
+      while (normAngle >= Math.PI * 2) normAngle -= Math.PI * 2;
+
+      var foundSeg = -1;
+      for (var s = 0; s < 9; s++) {
+        var sStart = (gapAngle / 2) + s * (segSweep + gapAngle);
+        var sEnd = sStart + segSweep;
+        if (normAngle >= sStart && normAngle <= sEnd) {
+          foundSeg = s;
+          break;
+        }
+      }
+      hoveredSegment = foundSeg;
+    } else {
+      hoveredSegment = -1;
+    }
+    updateRingCaption();
+  });
+
+  canvas.addEventListener("pointerleave", function () {
+    targetLeanX = 0;
+    targetLeanY = 0;
+    hoveredSegment = -1;
+    updateRingCaption();
+  });
+
+  canvas.addEventListener("click", function (e) {
+    var pos = getCanvasPointerPos(e);
+    var dx = pos.x - 220;
+    var dy = pos.y - 220;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    // Tap or click core area toggles listening
+    if (dist <= ringRadius - 10) {
+      toggleListening();
+    }
+  });
+
+  canvas.addEventListener("keydown", function (e) {
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      toggleListening();
+    }
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      ensureRenderLoop();
+    }
+  });
 
   // =========================================================================
   // 2. Orb & Mic Stream Management
@@ -767,6 +1142,7 @@
       reducedRing.classList.toggle("is-active", state !== "idle");
       reducedRing.setAttribute("data-state", state);
     }
+    updateRingCaption();
     ensureRenderLoop();
   }
 
@@ -908,9 +1284,18 @@
     var v = pickVoice(currentLang);
     if (v) utt.voice = v;
 
+    utt.onboundary = function () {
+      triggerSpeakingBoundaryPulse();
+    };
     utt.onstart = function () { setOrbState("speaking", "SPEAKING"); };
-    utt.onend = function () { if (currentState === "speaking") setOrbState("idle", "STANDBY"); };
-    utt.onerror = function () { if (currentState === "speaking") setOrbState("idle", "STANDBY"); };
+    utt.onend = function () {
+      speakingPulse = 0;
+      if (currentState === "speaking") setOrbState("idle", "STANDBY");
+    };
+    utt.onerror = function () {
+      speakingPulse = 0;
+      if (currentState === "speaking") setOrbState("idle", "STANDBY");
+    };
 
     window.speechSynthesis.speak(utt);
   }
@@ -1265,6 +1650,14 @@
     setResultVisual("idle", "Checking", "Sending command through Aegis security pipeline...", "");
     if (rail) rail.syncLive({ completedGates: [], activeGate: 0, captionParts: [{ text: "Checking " + stageLabels[0] + "…" }] });
 
+    // Sync Aegis ring pipeline state
+    currentCompletedGates = [];
+    currentActiveGate = 0;
+    isWaitingApproval = false;
+    settledKind = null;
+    stoppedGateIdx = -1;
+    updateRingCaption();
+
     var startTime = Date.now();
     var lastTickMs = startTime;
     var waitBudgetMs = 0;
@@ -1280,6 +1673,18 @@
       stopThinkingTicker();
       stopApprovalTimer();
       setBusy(false);
+
+      settledKind = kind;
+      stoppedGateIdx = (typeof stopIdx === "number") ? stopIdx : -1;
+      isWaitingApproval = (kind === "wait");
+      if (kind === "allow") {
+        currentCompletedGates = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        currentActiveGate = -1;
+        triggerAllowedRipple();
+      } else if (kind === "stop" || kind === "not_done") {
+        triggerBlockedShake();
+      }
+      updateRingCaption();
 
       if (approvalAlert && !waitingForApproval) approvalAlert.classList.add("is-hidden");
 
@@ -1326,7 +1731,7 @@
 
           // Keep Date.now() - startTime > 90000 for policy timeout test invariant
           if (!waitingForApproval && (Date.now() - startTime > 90000 || waitBudgetMs > 90000)) {
-            var timeoutSentence = buildSpokenText({ decision: "DENY", stopped_at: "approval", error: "Timed out waiting for response." }, currentLang);
+            var timeoutSentence = buildSpokenText({ decision: "STOP", stopped_at: "llm", error: "Timed out waiting for response." }, currentLang);
             settleTurn("stop", 2, "Timed out", timeoutSentence, "Timed out waiting for response.", "Timeout");
             return;
           }
@@ -1340,6 +1745,11 @@
               var pollActiveStage = pollRes.active_stage || null;
               var pollActiveGate = (typeof pollRes.active_gate === "number") ? pollRes.active_gate : -1;
 
+              currentCompletedGates = completedGates;
+              currentActiveGate = (waitingForApproval ? 6 : (pollActiveStage === "llm" || pollActiveGate === 2 ? 2 : pollActiveGate));
+              isWaitingApproval = waitingForApproval;
+              updateRingCaption();
+
               var pendingSteps = steps.filter(function (s) {
                 return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
               });
@@ -1351,7 +1761,7 @@
                     waitingForApproval = true;
                     stopThinkingTicker();
                     setOrbState("idle", "APPROVAL NEEDED");
-                    var waitSentence = buildSpokenText({ outcome: "approval_waiting" }, currentLang);
+                    var waitSentence = buildSpokenText({ decision: "WAITING", outcome: "approval_waiting" }, currentLang);
                     setResultVisual("wait", "Waiting for approval", waitSentence, "Gate 7: Approval");
                     speakPlain(waitSentence, false);
                     if (rail) {
@@ -1586,6 +1996,7 @@
       langBtnHi.setAttribute("aria-pressed", String(lang === "hi"));
     }
     if (userLangLabel) userLangLabel.textContent = lang === "hi" ? "हिंदी" : "English";
+    updateRingCaption();
   }
 
   if (langBtnEn) langBtnEn.addEventListener("click", function () { setLanguage("en"); });
@@ -1608,6 +2019,17 @@
     }
   });
 
+  function updateModelWarmNotice(healthData) {
+    var noticeEl = document.getElementById("model-warm-notice");
+    if (!noticeEl) return;
+    var worker = (healthData && healthData.worker) || null;
+    if (worker && worker.model_warm === false) {
+      noticeEl.textContent = "Model is loading. The first reply can take up to 2 minutes.";
+    } else if (worker && worker.model_warm === true) {
+      noticeEl.textContent = "";
+    }
+  }
+
   window.addEventListener("aegis:health", function (ev) {
     var d = ev && ev.detail;
     if (d) {
@@ -1617,8 +2039,13 @@
       if (rail && rail.setLabels && changed && currentState === "idle" && !isTurnRunning && !hasSettledResult) {
         rail.setLabels(stageLabels);
       }
+      updateModelWarmNotice(d);
     }
   });
+
+  if (window.__aegisLastHealth) {
+    updateModelWarmNotice(window.__aegisLastHealth);
+  }
 
   // Initialize browser speech recognition availability banner
   if (!getSpeechRecognitionCtor()) {
