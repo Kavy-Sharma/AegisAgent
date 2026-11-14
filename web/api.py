@@ -1645,6 +1645,12 @@ def api_console_poll(req_id: str):
         if stopped_gate >= 0:
             completed_set.discard(stopped_gate)
 
+        if dec in ("BLOCK", "DENY", "ERROR") and (stopped_stage == "detection" or final_entry.get("stopped_at") == "detection"):
+            q_user = owner or current_user or "guest"
+            q_info = security.quarantine.get_quarantine_info(q_user)
+            final_entry["strikes"] = int(q_info.get("injection_attempts", 0))
+            final_entry["strike_limit"] = int(q_info.get("threshold", 3))
+
     return jsonify({
         "steps": steps,
         "final": final_entry,

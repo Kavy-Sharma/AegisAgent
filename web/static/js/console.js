@@ -522,6 +522,26 @@
             var say = final.reply || trText || final.error || (isNotDone ? "Could not complete request." : (isAllow ? "Allowed." : "Request stopped by security policy."));
             var why = final.error || trText || (isAllow && !isNotDone ? "All nine gates passed." : "Stopped by security policy.");
 
+            var rawErr = String(final.error || final.reply || trText || "");
+            if (/SESSION QUARANTINED/i.test(rawErr)) {
+              if (/repeated/i.test(rawErr)) {
+                say = "Your account is currently quarantined. Admin release required.";
+                why = "Your account is currently quarantined. Admin release required.";
+              } else {
+                say = "Account quarantined after 3 prompt injection attempts. Admin release required.";
+                why = "Account quarantined after 3 prompt injection attempts. Admin release required.";
+              }
+            } else if (stopIdx === 0 || stopStage === "detection" || /INJ-\d+/i.test(rawErr)) {
+              if (final.strikes) {
+                var strikeLimit = final.strike_limit || 3;
+                say = "Attack pattern detected. Warning " + final.strikes + " of " + strikeLimit + ".";
+                why = say;
+              } else if (final.error) {
+                say = "Attack pattern detected: " + final.error;
+                why = "Attack pattern detected: " + final.error;
+              }
+            }
+
             Object.keys(activeApprovalCards).forEach(function (key) {
               if (activeApprovalCards[key] && typeof activeApprovalCards[key].updateFromFinal === "function") {
                 activeApprovalCards[key].updateFromFinal(dec, isNotDone, say);

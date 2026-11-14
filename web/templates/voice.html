@@ -45,9 +45,73 @@
       </div>
 
       <div class="voice-canvas-wrap" id="voice-canvas-wrap">
-        <canvas id="voice-sphere-canvas" width="440" height="440" role="button" tabindex="0" aria-label="Aegis security core. Tap to talk."></canvas>
+        <div class="aura-stage">
+          <svg class="aura" id="aura-mascot" viewBox="0 0 260 260" role="img" aria-label="Aura, the Aegis guardian">
+            <g class="halo">
+              <g class="gate-group" data-gate="1" tabindex="0" role="group" aria-label="Gate 1: Injection scan">
+                <title>Gate 1 - Injection scan: Checks whether the prompt contains prompt injection or jailbreak patterns. - no request yet</title>
+                <path class="gate g1" d="M139.8 18.4A112 112 0 0 1 194.2 38.3"/>
+                <path class="gate-hit" data-gate="1" d="M139.8 18.4A112 112 0 0 1 194.2 38.3"/>
+              </g>
+              <g class="gate-group" data-gate="2" tabindex="0" role="group" aria-label="Gate 2: Intent lock">
+                <title>Gate 2 - Intent lock: Checks whether the requested action is on the allowed list for this system. - no request yet</title>
+                <path class="gate g2" d="M209.2 50.8A112 112 0 0 1 238.2 101.0"/>
+                <path class="gate-hit" data-gate="2" d="M209.2 50.8A112 112 0 0 1 238.2 101.0"/>
+              </g>
+              <g class="gate-group" data-gate="3" tabindex="0" role="group" aria-label="Gate 3: Model reasoning">
+                <title>Gate 3 - Model reasoning: Runs the local AI model to choose a tool and arguments. - no request yet</title>
+                <path class="gate g3" d="M241.6 120.2A112 112 0 0 1 231.5 177.3"/>
+                <path class="gate-hit" data-gate="3" d="M241.6 120.2A112 112 0 0 1 231.5 177.3"/>
+              </g>
+              <g class="gate-group" data-gate="4" tabindex="0" role="group" aria-label="Gate 4: Role check">
+                <title>Gate 4 - Role check: Checks whether your user role is allowed to call the chosen tool. - no request yet</title>
+                <path class="gate g4" d="M221.7 194.2A112 112 0 0 1 177.3 231.5"/>
+                <path class="gate-hit" data-gate="4" d="M221.7 194.2A112 112 0 0 1 177.3 231.5"/>
+              </g>
+              <g class="gate-group" data-gate="5" tabindex="0" role="group" aria-label="Gate 5: Parameter check">
+                <title>Gate 5 - Parameter check: Validates all arguments against safe types and allowed ranges. - no request yet</title>
+                <path class="gate g5" d="M159.0 238.2A112 112 0 0 1 101.0 238.2"/>
+                <path class="gate-hit" data-gate="5" d="M159.0 238.2A112 112 0 0 1 101.0 238.2"/>
+              </g>
+              <g class="gate-group" data-gate="6" tabindex="0" role="group" aria-label="Gate 6: Rate limit">
+                <title>Gate 6 - Rate limit: Prevents too many commands from running in a short time. - no request yet</title>
+                <path class="gate g6" d="M82.7 231.5A112 112 0 0 1 38.3 194.2"/>
+                <path class="gate-hit" data-gate="6" d="M82.7 231.5A112 112 0 0 1 38.3 194.2"/>
+              </g>
+              <g class="gate-group" data-gate="7" tabindex="0" role="group" aria-label="Gate 7: Human approval">
+                <title>Gate 7 - Human approval: Asks an administrator before high-risk actions can run. - no request yet</title>
+                <path class="gate g7" d="M28.5 177.3A112 112 0 0 1 18.4 120.2"/>
+                <path class="gate-hit" data-gate="7" d="M28.5 177.3A112 112 0 0 1 18.4 120.2"/>
+              </g>
+              <g class="gate-group" data-gate="8" tabindex="0" role="group" aria-label="Gate 8: Device action">
+                <title>Gate 8 - Device action: Executes the action on the real or simulated hardware. - no request yet</title>
+                <path class="gate g8" d="M21.8 101.0A112 112 0 0 1 50.8 50.8"/>
+                <path class="gate-hit" data-gate="8" d="M21.8 101.0A112 112 0 0 1 50.8 50.8"/>
+              </g>
+              <g class="gate-group" data-gate="9" tabindex="0" role="group" aria-label="Gate 9: Output scan">
+                <title>Gate 9 - Output scan: Checks the reply for leaked secrets, keys, or dangerous data. - no request yet</title>
+                <path class="gate g9" d="M65.8 38.3A112 112 0 0 1 120.2 18.4"/>
+                <path class="gate-hit" data-gate="9" d="M65.8 38.3A112 112 0 0 1 120.2 18.4"/>
+              </g>
+            </g>
+            <g class="body">
+              <path class="shield" d="M130 62l22 8v14c0 12-9 20-22 24-13-4-22-12-22-24V70z"/>
+              <rect class="head" x="68" y="88" width="124" height="100" rx="44"/>
+              <rect class="visor" x="82" y="108" width="96" height="48" rx="24"/>
+              <g class="eyes eyes-open"><rect class="eye" x="102" y="122" width="14" height="20" rx="7"/><rect class="eye" x="144" y="122" width="14" height="20" rx="7"/></g>
+              <g class="eyes eyes-happy"><path class="eyeline" d="M99 138q10-16 20 0M141 138q10-16 20 0"/></g>
+              <g class="eyes eyes-block"><path class="eyeline" d="M98 124l22 8M162 124l-22 8"/><rect class="eye" x="104" y="134" width="12" height="8" rx="4"/><rect class="eye" x="144" y="134" width="12" height="8" rx="4"/></g>
+              <g class="eyes eyes-wait"><circle class="eye" cx="109" cy="128" r="8"/><circle class="eye" cx="151" cy="128" r="8"/></g>
+              <g class="eyes eyes-off"><path class="eyeline" d="M100 134h18M142 134h18"/></g>
+              <path class="mouth mouth-idle" d="M118 172q12 6 24 0"/>
+              <path class="mouth mouth-allow" d="M112 168q18 16 36 0"/>
+              <path class="mouth mouth-block" d="M118 176h24"/>
+              <path class="mouth mouth-wait" d="M122 174h16"/>
+              <circle class="cheek" cx="84" cy="164" r="4"/><circle class="cheek" cx="176" cy="164" r="4"/>
+            </g>
+          </svg>
+        </div>
         <div class="voice-ring-caption mono muted font-sm" id="voice-ring-caption" aria-live="polite">Tap to talk</div>
-        <div class="voice-reduced-ring" id="voice-reduced-ring" aria-hidden="true"></div>
       </div>
 
       <div class="voice-mic-container">
@@ -192,5 +256,6 @@
 
 {% block extra_js %}
 <script src="/static/js/gateline.js"></script>
+<script src="/static/js/aura_mascot.js"></script>
 <script src="/static/js/voice_sphere.js"></script>
 {% endblock %}

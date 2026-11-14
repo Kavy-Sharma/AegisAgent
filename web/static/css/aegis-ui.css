@@ -1635,16 +1635,22 @@ body:has(.login-layout) {
 }
 
 .voice-ring-caption {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  margin: 8px auto 0;
+  width: 100%;
+  max-width: 360px;
+  min-height: 2.8em;
+  line-height: 1.4;
   text-align: center;
-  pointer-events: none;
   font-size: 0.8125rem;
-  letter-spacing: 0.02em;
-  color: var(--ink-3);
-  white-space: nowrap;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
+  white-space: normal;
+  word-break: break-word;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .voice-mic-container {
@@ -2150,10 +2156,14 @@ body:has(.login-layout) {
 }
 .voice-canvas-wrap {
   position: relative;
-  width: 440px;
-  height: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(380px, 92vw);
+  height: auto;
   max-width: 100%;
-  aspect-ratio: 1 / 1;
+  margin: 0 auto;
 }
 #voice-sphere-canvas {
   width: 440px;
@@ -2530,3 +2540,63 @@ body:has(.login-layout) {
 .quarantine-banner-text {
   color: var(--ink);
 }
+
+/* Aura Mascot */
+.aura-stage{width:min(320px,70vw);aspect-ratio:1;margin:0 auto}
+.aura{--a-dim:#2b3b55;--a-pass:#6be38f;--a-block:#ff6b5e;--a-wait:#8fb4ff;--a-eye:#5ee6d0;--a-head:#14223a;--a-visor:#08111d;width:100%;height:100%;overflow:visible}
+.aura .gate{fill:none;stroke:var(--a-dim);stroke-width:9;stroke-linecap:round;transition:stroke .25s}
+.aura .head{fill:var(--a-head);stroke:#26406a;stroke-width:2}
+.aura .visor{fill:var(--a-visor)}
+.aura .shield{fill:var(--a-eye);opacity:.9;transition:fill .25s}
+.aura .eye{fill:var(--a-eye);transition:fill .25s}
+.aura .eyeline,.aura .mouth{fill:none;stroke:var(--a-eye);stroke-width:5;stroke-linecap:round;transition:stroke .25s}
+.aura .cheek{fill:#ff9db0;opacity:0;transition:opacity .25s}
+.aura .eyes,.aura .mouth{opacity:0}
+.aura .body{animation:aura-float 4s ease-in-out infinite;transform-origin:130px 140px}
+.aura .eyes-open{animation:aura-blink 5s infinite;transform-origin:130px 132px}
+/* states: idle (default), listening, thinking, allow, block, wait, off */
+.aura .eyes-open,.aura .mouth-idle{opacity:1}
+.aura.is-listening .gate{stroke:var(--a-eye);opacity:.55}
+.aura.is-listening .eyes-open{transform:scale(1.15)}
+.aura.is-thinking .eyes-open{animation:aura-scan 1.4s ease-in-out infinite}
+.aura .gate.is-pass { stroke: var(--a-pass); opacity: 1; }
+.aura .gate.is-stop { stroke: var(--a-block); opacity: 1; }
+.aura .gate.is-active { stroke: var(--a-wait); animation: aura-pulse 1.2s ease-in-out infinite; opacity: 1; }
+.aura .gate.is-skip { stroke: var(--a-dim); opacity: 0.35; }
+.aura .gate-hit { fill: none; stroke: transparent; stroke-width: 26; stroke-linecap: round; pointer-events: stroke; cursor: pointer; }
+.aura .gate-group { outline: none; }
+.aura .gate-group:focus-visible .gate { stroke-width: 12; filter: drop-shadow(0 0 4px var(--accent)); }
+.aura.is-allow .gate{stroke:var(--a-pass)}
+.aura.is-allow .eyes-open,.aura.is-allow .mouth-idle{opacity:0}
+.aura.is-allow .eyes-happy,.aura.is-allow .mouth-allow{opacity:1}
+.aura.is-allow .eye,.aura.is-allow .eyeline,.aura.is-allow .mouth,.aura.is-allow .shield{--a-eye:var(--a-pass)}
+.aura.is-allow .cheek{opacity:.6}
+.aura.is-block .eyes-open,.aura.is-block .mouth-idle{opacity:0}
+.aura.is-block .eyes-block,.aura.is-block .mouth-block{opacity:1}
+.aura.is-block{--a-eye:var(--a-block)}
+.aura.is-block .body{animation:aura-brace .4s ease-out 1,aura-float 4s ease-in-out .4s infinite}
+.aura.is-wait .eyes-open,.aura.is-wait .mouth-idle{opacity:0}
+.aura.is-wait .eyes-wait,.aura.is-wait .mouth-wait{opacity:1}
+.aura.is-wait{--a-eye:var(--a-wait)}
+.aura.is-wait .g7{stroke:var(--a-wait);animation:aura-pulse 1.2s ease-in-out infinite}
+.aura.is-off .eyes-open,.aura.is-off .mouth-idle{opacity:0}
+.aura.is-off .eyes-off,.aura.is-off .mouth-wait{opacity:1}
+.aura.is-off{--a-eye:#5a6b88}
+.aura.is-off .body{animation:none}
+.aura.stop-1 {} .aura.stop-1 .g1{stroke:var(--a-block)}.aura.stop-1 .g2{stroke:var(--a-dim)}.aura.stop-1 .g3{stroke:var(--a-dim)}.aura.stop-1 .g4{stroke:var(--a-dim)}.aura.stop-1 .g5{stroke:var(--a-dim)}.aura.stop-1 .g6{stroke:var(--a-dim)}.aura.stop-1 .g7{stroke:var(--a-dim)}.aura.stop-1 .g8{stroke:var(--a-dim)}.aura.stop-1 .g9{stroke:var(--a-dim)}
+.aura.stop-2 {} .aura.stop-2 .g1{stroke:var(--a-pass)}.aura.stop-2 .g2{stroke:var(--a-block)}.aura.stop-2 .g3{stroke:var(--a-dim)}.aura.stop-2 .g4{stroke:var(--a-dim)}.aura.stop-2 .g5{stroke:var(--a-dim)}.aura.stop-2 .g6{stroke:var(--a-dim)}.aura.stop-2 .g7{stroke:var(--a-dim)}.aura.stop-2 .g8{stroke:var(--a-dim)}.aura.stop-2 .g9{stroke:var(--a-dim)}
+.aura.stop-3 {} .aura.stop-3 .g1{stroke:var(--a-pass)}.aura.stop-3 .g2{stroke:var(--a-pass)}.aura.stop-3 .g3{stroke:var(--a-block)}.aura.stop-3 .g4{stroke:var(--a-dim)}.aura.stop-3 .g5{stroke:var(--a-dim)}.aura.stop-3 .g6{stroke:var(--a-dim)}.aura.stop-3 .g7{stroke:var(--a-dim)}.aura.stop-3 .g8{stroke:var(--a-dim)}.aura.stop-3 .g9{stroke:var(--a-dim)}
+.aura.stop-4 {} .aura.stop-4 .g1{stroke:var(--a-pass)}.aura.stop-4 .g2{stroke:var(--a-pass)}.aura.stop-4 .g3{stroke:var(--a-pass)}.aura.stop-4 .g4{stroke:var(--a-block)}.aura.stop-4 .g5{stroke:var(--a-dim)}.aura.stop-4 .g6{stroke:var(--a-dim)}.aura.stop-4 .g7{stroke:var(--a-dim)}.aura.stop-4 .g8{stroke:var(--a-dim)}.aura.stop-4 .g9{stroke:var(--a-dim)}
+.aura.stop-5 {} .aura.stop-5 .g1{stroke:var(--a-pass)}.aura.stop-5 .g2{stroke:var(--a-pass)}.aura.stop-5 .g3{stroke:var(--a-pass)}.aura.stop-5 .g4{stroke:var(--a-pass)}.aura.stop-5 .g5{stroke:var(--a-block)}.aura.stop-5 .g6{stroke:var(--a-dim)}.aura.stop-5 .g7{stroke:var(--a-dim)}.aura.stop-5 .g8{stroke:var(--a-dim)}.aura.stop-5 .g9{stroke:var(--a-dim)}
+.aura.stop-6 {} .aura.stop-6 .g1{stroke:var(--a-pass)}.aura.stop-6 .g2{stroke:var(--a-pass)}.aura.stop-6 .g3{stroke:var(--a-pass)}.aura.stop-6 .g4{stroke:var(--a-pass)}.aura.stop-6 .g5{stroke:var(--a-pass)}.aura.stop-6 .g6{stroke:var(--a-block)}.aura.stop-6 .g7{stroke:var(--a-dim)}.aura.stop-6 .g8{stroke:var(--a-dim)}.aura.stop-6 .g9{stroke:var(--a-dim)}
+.aura.stop-7 {} .aura.stop-7 .g1{stroke:var(--a-pass)}.aura.stop-7 .g2{stroke:var(--a-pass)}.aura.stop-7 .g3{stroke:var(--a-pass)}.aura.stop-7 .g4{stroke:var(--a-pass)}.aura.stop-7 .g5{stroke:var(--a-pass)}.aura.stop-7 .g6{stroke:var(--a-pass)}.aura.stop-7 .g7{stroke:var(--a-block)}.aura.stop-7 .g8{stroke:var(--a-dim)}.aura.stop-7 .g9{stroke:var(--a-dim)}
+.aura.stop-8 {} .aura.stop-8 .g1{stroke:var(--a-pass)}.aura.stop-8 .g2{stroke:var(--a-pass)}.aura.stop-8 .g3{stroke:var(--a-pass)}.aura.stop-8 .g4{stroke:var(--a-pass)}.aura.stop-8 .g5{stroke:var(--a-pass)}.aura.stop-8 .g6{stroke:var(--a-pass)}.aura.stop-8 .g7{stroke:var(--a-pass)}.aura.stop-8 .g8{stroke:var(--a-block)}.aura.stop-8 .g9{stroke:var(--a-dim)}
+.aura.stop-9 {} .aura.stop-9 .g1{stroke:var(--a-pass)}.aura.stop-9 .g2{stroke:var(--a-pass)}.aura.stop-9 .g3{stroke:var(--a-pass)}.aura.stop-9 .g4{stroke:var(--a-pass)}.aura.stop-9 .g5{stroke:var(--a-pass)}.aura.stop-9 .g6{stroke:var(--a-pass)}.aura.stop-9 .g7{stroke:var(--a-pass)}.aura.stop-9 .g8{stroke:var(--a-pass)}.aura.stop-9 .g9{stroke:var(--a-block)}
+
+@keyframes aura-float{50%{transform:translateY(-4px)}}
+@keyframes aura-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes aura-scan{0%,100%{transform:translateX(-7px)}50%{transform:translateX(7px)}}
+@keyframes aura-sweep{0%,100%{stroke:var(--a-dim)}20%{stroke:var(--a-eye)}}
+@keyframes aura-pulse{50%{opacity:.35}}
+@keyframes aura-brace{0%{transform:translateX(-5px)}30%{transform:translateX(5px)}60%{transform:translateX(-3px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.aura *{animation:none!important}}
