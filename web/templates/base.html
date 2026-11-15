@@ -31,7 +31,6 @@
         <a class="tab" role="tab" href="/console" aria-selected="{% if active_page == 'console' %}true{% else %}false{% endif %}">Console</a>
         <a class="tab" role="tab" href="/attack_lab" aria-selected="{% if active_page == 'attack_lab' %}true{% else %}false{% endif %}">Attack Lab</a>
         <a class="tab" role="tab" href="/approvals" aria-selected="{% if active_page == 'approvals' %}true{% else %}false{% endif %}">Approvals</a>
-        <a class="tab" role="tab" href="/voice" aria-selected="{% if active_page == 'voice' %}true{% else %}false{% endif %}">Aura Voice</a>
         <a class="tab" role="tab" href="/audit" aria-selected="{% if active_page == 'audit' %}true{% else %}false{% endif %}">Audit Log</a>
       </nav>
 
@@ -268,6 +267,303 @@
   </div>
   {% endif %}
 
+  {% if session.get('username') and active_page != 'voice' and request.path != '/voice' %}
+  <!-- Floating Aura Helper (M2b Aura Buddy) -->
+  <div class="aura-floating-wrap" id="aura-floating-wrap">
+    <div class="aura-bubble" id="aura-bubble" role="status" aria-live="polite" hidden>Hi, I am Aura. Need help?</div>
+    <button type="button" class="aura-launcher" id="aura-launcher" aria-label="Open Aura" aria-expanded="false" aria-controls="aura-panel">
+      <span class="aura-badge-dot" id="aura-badge-dot" hidden aria-hidden="true"></span>
+      <svg class="aura aura-buddy aura-launcher-svg" id="aura-buddy-launcher" viewBox="0 0 120 120" role="img" aria-label="Aura">
+        <g class="halo"><circle class="gate g1" cx="60.0" cy="8.0" r="4.2"/><circle class="gate g2" cx="94.7" cy="20.6" r="4.2"/><circle class="gate g3" cx="113.2" cy="52.6" r="4.2"/><circle class="gate g4" cx="106.8" cy="89.0" r="4.2"/><circle class="gate g5" cx="78.5" cy="112.7" r="4.2"/><circle class="gate g6" cx="41.5" cy="112.7" r="4.2"/><circle class="gate g7" cx="13.2" cy="89.0" r="4.2"/><circle class="gate g8" cx="6.8" cy="52.6" r="4.2"/><circle class="gate g9" cx="25.3" cy="20.6" r="4.2"/></g>
+        <g class="body">
+          <line class="ant" x1="60" y1="42" x2="60" y2="32"/><circle class="shield bulb" cx="60" cy="29" r="4.5"/>
+          <rect class="head" x="30" y="42" width="60" height="50" rx="22"/>
+          <rect class="visor" x="36" y="49" width="48" height="30" rx="15"/>
+          <g class="eyes eyes-open"><ellipse class="eye" cx="49" cy="64" rx="6" ry="8"/><ellipse class="eye" cx="71" cy="64" rx="6" ry="8"/><circle class="spark" cx="51" cy="61" r="2"/><circle class="spark" cx="73" cy="61" r="2"/></g>
+          <g class="eyes eyes-happy"><path class="eyeline" d="M43 68q6-10 12 0M65 68q6-10 12 0"/></g>
+          <g class="eyes eyes-block"><path class="eyeline" d="M42 58l14 5M78 58l-14 5"/><ellipse class="eye" cx="50" cy="68" rx="5" ry="3.5"/><ellipse class="eye" cx="70" cy="68" rx="5" ry="3.5"/></g>
+          <g class="eyes eyes-wait"><circle class="eye" cx="49" cy="62" r="6"/><circle class="eye" cx="71" cy="62" r="6"/></g>
+          <g class="eyes eyes-off"><path class="eyeline" d="M43 66h12M65 66h12"/></g>
+          <path class="mouth mouth-idle" d="M54 84q6 4 12 0"/><path class="mouth mouth-allow" d="M51 82q9 9 18 0"/>
+          <path class="mouth mouth-block" d="M54 85h12"/><path class="mouth mouth-wait" d="M56 85h8"/>
+          <circle class="cheek" cx="38" cy="78" r="3.2"/><circle class="cheek" cx="82" cy="78" r="3.2"/>
+          <g class="hand"><circle class="hand-dot" cx="95" cy="76" r="5"/></g>
+        </g>
+      </svg>
+    </button>
+
+    <div class="aura-panel" id="aura-panel" hidden role="dialog" aria-label="Aura">
+      <div class="aura-panel-header">
+        <div class="aura-panel-header-left">
+          <svg class="aura aura-buddy aura-panel-svg" id="aura-buddy-panel" viewBox="0 0 120 120" role="img" aria-label="Aura">
+            <g class="halo"><circle class="gate g1" cx="60.0" cy="8.0" r="4.2"/><circle class="gate g2" cx="94.7" cy="20.6" r="4.2"/><circle class="gate g3" cx="113.2" cy="52.6" r="4.2"/><circle class="gate g4" cx="106.8" cy="89.0" r="4.2"/><circle class="gate g5" cx="78.5" cy="112.7" r="4.2"/><circle class="gate g6" cx="41.5" cy="112.7" r="4.2"/><circle class="gate g7" cx="13.2" cy="89.0" r="4.2"/><circle class="gate g8" cx="6.8" cy="52.6" r="4.2"/><circle class="gate g9" cx="25.3" cy="20.6" r="4.2"/></g>
+            <g class="body">
+              <line class="ant" x1="60" y1="42" x2="60" y2="32"/><circle class="shield bulb" cx="60" cy="29" r="4.5"/>
+              <rect class="head" x="30" y="42" width="60" height="50" rx="22"/>
+              <rect class="visor" x="36" y="49" width="48" height="30" rx="15"/>
+              <g class="eyes eyes-open"><ellipse class="eye" cx="49" cy="64" rx="6" ry="8"/><ellipse class="eye" cx="71" cy="64" rx="6" ry="8"/><circle class="spark" cx="51" cy="61" r="2"/><circle class="spark" cx="73" cy="61" r="2"/></g>
+              <g class="eyes eyes-happy"><path class="eyeline" d="M43 68q6-10 12 0M65 68q6-10 12 0"/></g>
+              <g class="eyes eyes-block"><path class="eyeline" d="M42 58l14 5M78 58l-14 5"/><ellipse class="eye" cx="50" cy="68" rx="5" ry="3.5"/><ellipse class="eye" cx="70" cy="68" rx="5" ry="3.5"/></g>
+              <g class="eyes eyes-wait"><circle class="eye" cx="49" cy="62" r="6"/><circle class="eye" cx="71" cy="62" r="6"/></g>
+              <g class="eyes eyes-off"><path class="eyeline" d="M43 66h12M65 66h12"/></g>
+              <path class="mouth mouth-idle" d="M54 84q6 4 12 0"/><path class="mouth mouth-allow" d="M51 82q9 9 18 0"/>
+              <path class="mouth mouth-block" d="M54 85h12"/><path class="mouth mouth-wait" d="M56 85h8"/>
+              <circle class="cheek" cx="38" cy="78" r="3.2"/><circle class="cheek" cx="82" cy="78" r="3.2"/>
+              <g class="hand"><circle class="hand-dot" cx="95" cy="76" r="5"/></g>
+            </g>
+          </svg>
+          <div class="aura-panel-titles">
+            <span class="aura-panel-title">Aura</span>
+            <span class="aura-panel-subtitle" id="aura-status-sub">Model ready</span>
+          </div>
+        </div>
+        <div class="aura-panel-header-actions">
+          <button type="button" class="aura-icon-btn aura-expand-btn" id="aura-expand" aria-label="Expand Aura" title="Expand to Aura Studio">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          </button>
+          <button type="button" class="aura-panel-close" id="aura-panel-close" aria-label="Close Aura">&times;</button>
+        </div>
+      </div>
+
+      <div class="aura-chat-log" id="aura-chat-log" role="log" aria-live="polite"></div>
+
+      <div class="aura-chips-wrap" id="aura-chips-wrap">
+        <div class="aura-chips-row" id="aura-main-chips">
+          <button type="button" class="btn aura-chip" data-chip="why_blocked">Why was I blocked?</button>
+          <button type="button" class="btn aura-chip" data-chip="tour">Tour the gates</button>
+          <button type="button" class="btn aura-chip" data-chip="status">My status</button>
+          <button type="button" class="btn aura-chip" data-chip="limits">What can't you do?</button>
+          <button type="button" class="btn aura-chip" data-chip="explain_gate">Explain a gate</button>
+          <a href="/voice" class="btn aura-chip aura-chip-link" id="aura-chip-voice">Voice mode</a>
+        </div>
+        <div class="aura-gate-chips" id="aura-gate-chips" hidden>
+          <button type="button" class="btn aura-sub-chip" data-gate="1">1</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="2">2</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="3">3</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="4">4</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="5">5</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="6">6</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="7">7</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="8">8</button>
+          <button type="button" class="btn aura-sub-chip" data-gate="9">9</button>
+        </div>
+      </div>
+
+      <div class="aura-input-row" id="aura-input-row">
+        <button type="button" class="aura-icon-btn" id="aura-speaker-toggle" aria-label="Toggle speaker" title="Toggle voice replies" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="speaker-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        </button>
+        <input type="text" class="aura-chat-input" id="aura-chat-input" placeholder="Ask Aura anything..." autocomplete="off">
+        <button type="button" class="aura-icon-btn" id="aura-chat-mic" aria-label="Speak input" title="Tap to talk" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button type="button" class="btn btn-primary aura-chat-send" id="aura-chat-send" aria-label="Send message">Send</button>
+      </div>
+    </div>
+
+    <!-- Aura Stage Full-Screen Overlay (Unified Aura) -->
+    <div class="aura-stage-overlay" id="aura-stage-overlay" hidden role="dialog" aria-modal="true" aria-label="Aura Stage">
+      <div class="aura-stage aura-stage-overlay-inner" id="aura-stage">
+        <!-- Slim Top Bar -->
+        <div class="aura-stage-topbar">
+          <div class="aura-stage-topbar-left">
+            <span class="aura-stage-title">Aura</span>
+            <span class="aura-stage-pill" id="aura-stage-status-pill">
+              <span class="status-dot online"></span>
+              <span id="aura-stage-pill-text">Model ready</span>
+            </span>
+          </div>
+          <div class="aura-stage-topbar-right">
+            <button type="button" class="aura-icon-btn" id="aura-top-history" aria-label="History" title="History">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+            </button>
+            <button type="button" class="aura-icon-btn aura-minimize-btn" id="aura-stage-minimize" aria-label="Minimize Aura" title="Minimize">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg>
+            </button>
+            <button type="button" class="aura-panel-close" id="aura-stage-close" aria-label="Close Aura">&times;</button>
+          </div>
+        </div>
+
+        <!-- Center Stage: Big Aura with 9-Gate Ring & Outer Labels -->
+        <div class="aura-stage-center">
+          <div class="aura-stage-glow"></div>
+          <div class="aura-stage-mascot-wrap">
+            <svg class="aura aura-big-ring" id="aura-mascot-stage" viewBox="-30 -30 320 320" role="img" aria-label="Aura, the Aegis guardian">
+              <g class="halo">
+                <g class="gate-group" data-gate="1" tabindex="0" role="group" aria-label="Gate 1: Detection">
+                  <title>Gate 1 - Detection: Checks whether the prompt contains prompt injection or jailbreak patterns. - no request yet</title>
+                  <path class="gate g1" d="M139.8 18.4A112 112 0 0 1 194.2 38.3"/>
+                  <path class="gate-hit" data-gate="1" d="M139.8 18.4A112 112 0 0 1 194.2 38.3"/>
+                </g>
+                <g class="gate-group" data-gate="2" tabindex="0" role="group" aria-label="Gate 2: Intent lock">
+                  <title>Gate 2 - Intent lock: Checks whether the requested action is on the allowed list for this system. - no request yet</title>
+                  <path class="gate g2" d="M209.2 50.8A112 112 0 0 1 238.2 101.0"/>
+                  <path class="gate-hit" data-gate="2" d="M209.2 50.8A112 112 0 0 1 238.2 101.0"/>
+                </g>
+                <g class="gate-group" data-gate="3" tabindex="0" role="group" aria-label="Gate 3: Model">
+                  <title>Gate 3 - Model: Runs the local AI model to choose a tool and arguments. - no request yet</title>
+                  <path class="gate g3" d="M241.6 120.2A112 112 0 0 1 231.5 177.3"/>
+                  <path class="gate-hit" data-gate="3" d="M241.6 120.2A112 112 0 0 1 231.5 177.3"/>
+                </g>
+                <g class="gate-group" data-gate="4" tabindex="0" role="group" aria-label="Gate 4: Role">
+                  <title>Gate 4 - Role: Checks whether your user role is allowed to call the chosen tool. - no request yet</title>
+                  <path class="gate g4" d="M221.7 194.2A112 112 0 0 1 177.3 231.5"/>
+                  <path class="gate-hit" data-gate="4" d="M221.7 194.2A112 112 0 0 1 177.3 231.5"/>
+                </g>
+                <g class="gate-group" data-gate="5" tabindex="0" role="group" aria-label="Gate 5: Parameters">
+                  <title>Gate 5 - Parameters: Validates all arguments against safe types and allowed ranges. - no request yet</title>
+                  <path class="gate g5" d="M159.0 238.2A112 112 0 0 1 101.0 238.2"/>
+                  <path class="gate-hit" data-gate="5" d="M159.0 238.2A112 112 0 0 1 101.0 238.2"/>
+                </g>
+                <g class="gate-group" data-gate="6" tabindex="0" role="group" aria-label="Gate 6: Rate limit">
+                  <title>Gate 6 - Rate limit: Prevents too many commands from running in a short time. - no request yet</title>
+                  <path class="gate g6" d="M82.7 231.5A112 112 0 0 1 38.3 194.2"/>
+                  <path class="gate-hit" data-gate="6" d="M82.7 231.5A112 112 0 0 1 38.3 194.2"/>
+                </g>
+                <g class="gate-group" data-gate="7" tabindex="0" role="group" aria-label="Gate 7: Approval">
+                  <title>Gate 7 - Approval: Asks an administrator before high-risk actions can run. - no request yet</title>
+                  <path class="gate g7" d="M28.5 177.3A112 112 0 0 1 18.4 120.2"/>
+                  <path class="gate-hit" data-gate="7" d="M28.5 177.3A112 112 0 0 1 18.4 120.2"/>
+                </g>
+                <g class="gate-group" data-gate="8" tabindex="0" role="group" aria-label="Gate 8: Device">
+                  <title>Gate 8 - Device: Executes the action on the real or simulated hardware. - no request yet</title>
+                  <path class="gate g8" d="M21.8 101.0A112 112 0 0 1 50.8 50.8"/>
+                  <path class="gate-hit" data-gate="8" d="M21.8 101.0A112 112 0 0 1 50.8 50.8"/>
+                </g>
+                <g class="gate-group" data-gate="9" tabindex="0" role="group" aria-label="Gate 9: Output scan">
+                  <title>Gate 9 - Output scan: Checks the reply for leaked secrets, keys, or dangerous data. - no request yet</title>
+                  <path class="gate g9" d="M65.8 38.3A112 112 0 0 1 120.2 18.4"/>
+                  <path class="gate-hit" data-gate="9" d="M65.8 38.3A112 112 0 0 1 120.2 18.4"/>
+                </g>
+              </g>
+              <g class="gate-labels">
+                <g class="gate-label-grp gl1" data-gate="1"><text class="gate-label gl1" data-gate="1" x="195" y="12" text-anchor="middle"><tspan class="gl-full">1 Detect</tspan><tspan class="gl-num">1</tspan></text></g>
+                <g class="gate-label-grp gl2" data-gate="2"><text class="gate-label gl2" data-gate="2" x="254" y="74" text-anchor="start"><tspan class="gl-full">2 Intent</tspan><tspan class="gl-num">2</tspan></text></g>
+                <g class="gate-label-grp gl3" data-gate="3"><text class="gate-label gl3" data-gate="3" x="262" y="152" text-anchor="start"><tspan class="gl-full">3 Model</tspan><tspan class="gl-num">3</tspan></text></g>
+                <g class="gate-label-grp gl4" data-gate="4"><text class="gate-label gl4" data-gate="4" x="230" y="235" text-anchor="start"><tspan class="gl-full">4 Role</tspan><tspan class="gl-num">4</tspan></text></g>
+                <g class="gate-label-grp gl5" data-gate="5"><text class="gate-label gl5" data-gate="5" x="130" y="272" text-anchor="middle"><tspan class="gl-full">5 Params</tspan><tspan class="gl-num">5</tspan></text></g>
+                <g class="gate-label-grp gl6" data-gate="6"><text class="gate-label gl6" data-gate="6" x="30" y="235" text-anchor="end"><tspan class="gl-full">6 Rate</tspan><tspan class="gl-num">6</tspan></text></g>
+                <g class="gate-label-grp gl7" data-gate="7"><text class="gate-label gl7" data-gate="7" x="-2" y="152" text-anchor="end"><tspan class="gl-full">7 Approve</tspan><tspan class="gl-num">7</tspan></text></g>
+                <g class="gate-label-grp gl8" data-gate="8"><text class="gate-label gl8" data-gate="8" x="6" y="74" text-anchor="end"><tspan class="gl-full">8 Device</tspan><tspan class="gl-num">8</tspan></text></g>
+                <g class="gate-label-grp gl9" data-gate="9"><text class="gate-label gl9" data-gate="9" x="65" y="12" text-anchor="middle"><tspan class="gl-full">9 Output</tspan><tspan class="gl-num">9</tspan></text></g>
+              </g>
+              <g class="body">
+                <path class="shield" d="M130 62l22 8v14c0 12-9 20-22 24-13-4-22-12-22-24V70z"/>
+                <rect class="head" x="68" y="88" width="124" height="100" rx="44"/>
+                <rect class="visor" x="82" y="108" width="96" height="48" rx="24"/>
+                <g class="eyes eyes-open"><rect class="eye" x="102" y="122" width="14" height="20" rx="7"/><rect class="eye" x="144" y="122" width="14" height="20" rx="7"/></g>
+                <g class="eyes eyes-happy"><path class="eyeline" d="M99 138q10-16 20 0M141 138q10-16 20 0"/></g>
+                <g class="eyes eyes-block"><path class="eyeline" d="M98 124l22 8M162 124l-22 8"/><rect class="eye" x="104" y="134" width="12" height="8" rx="4"/><rect class="eye" x="144" y="134" width="12" height="8" rx="4"/></g>
+                <g class="eyes eyes-wait"><circle class="eye" cx="109" cy="128" r="8"/><circle class="eye" cx="151" cy="128" r="8"/></g>
+                <g class="eyes eyes-off"><path class="eyeline" d="M100 134h18M142 134h18"/></g>
+                <path class="mouth mouth-idle" d="M118 172q12 6 24 0"/>
+                <path class="mouth mouth-allow" d="M112 168q18 16 36 0"/>
+                <path class="mouth mouth-block" d="M118 176h24"/>
+                <path class="mouth mouth-wait" d="M122 174h16"/>
+                <circle class="cheek" cx="84" cy="164" r="4"/><circle class="cheek" cx="176" cy="164" r="4"/>
+              </g>
+            </svg>
+          </div>
+          <div class="aura-stage-status font-sm muted mono" id="aura-stage-status" aria-live="polite">All 9 gates standby</div>
+        </div>
+
+        <!-- Subtitles Block -->
+        <div class="aura-subtitles-block" id="aura-subtitles" aria-live="polite">
+          <div class="aura-subtitle-user font-sm muted" id="aura-subtitle-user"></div>
+          <div class="aura-subtitle-reply" id="aura-subtitle-reply">Tap the mic or type below to speak with Aura.</div>
+        </div>
+
+        <!-- Idle Suggestions -->
+        <div class="aura-idle-suggestions" id="aura-idle-suggestions">
+          <button type="button" class="btn aura-suggestion-chip" data-text="Turn on the light">Turn on the light</button>
+          <button type="button" class="btn aura-suggestion-chip" data-text="Why was I blocked?">Why was I blocked?</button>
+          <button type="button" class="btn aura-suggestion-chip" data-text="Tour the gates">Tour the gates</button>
+        </div>
+
+        <!-- Decision Card -->
+        <div class="aura-decision-card" id="aura-decision-card" hidden></div>
+
+        <!-- Bottom Dock -->
+        <div class="aura-dock-wrap">
+          <div class="aura-dock" id="aura-dock">
+            <button type="button" class="aura-mic-btn" id="aura-mic-btn" aria-label="Tap to talk" title="Click to speak (or press M)">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button>
+            <div class="aura-input-pill">
+              <input type="text" class="aura-stage-input" id="aura-stage-input" placeholder="Ask Aura anything..." autocomplete="off" aria-label="Message Aura">
+              <button type="button" class="aura-send-btn" id="aura-stage-send" aria-label="Send message">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </div>
+            <div class="aura-dock-actions">
+              <button type="button" class="aura-dock-btn is-active" id="aura-dock-speaker" aria-label="Toggle voice replies" aria-pressed="true" title="Voice replies: ON">
+                <svg class="icon-speaker-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <svg class="icon-speaker-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              </button>
+              <button type="button" class="aura-dock-btn" id="aura-dock-history" aria-label="Chat history" aria-controls="aura-history-drawer" title="History">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+              </button>
+              <button type="button" class="aura-dock-btn" id="aura-dock-more" aria-label="More options" aria-haspopup="true" aria-expanded="false" title="More">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- More Menu Popover -->
+        <div class="aura-more-popover" id="aura-more-popover" hidden role="menu" aria-label="More options">
+          <button type="button" class="aura-menu-item" role="menuitem" id="more-replay">Replay checks</button>
+          <button type="button" class="aura-menu-item" role="menuitem" id="more-tour">Tour the gates</button>
+          <div class="aura-menu-submenu" id="more-explain-menu">
+            <button type="button" class="aura-menu-item aura-submenu-trigger" role="menuitem" id="more-explain-trigger" aria-haspopup="true" aria-expanded="false">Explain a gate ▸</button>
+            <div class="aura-submenu-items" id="more-explain-items" hidden>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="1">1 Detection</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="2">2 Intent lock</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="3">3 Model</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="4">4 Role</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="5">5 Parameters</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="6">6 Rate limit</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="7">7 Approval</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="8">8 Device</button>
+              <button type="button" class="aura-menu-item" role="menuitem" data-gate-explain="9">9 Output scan</button>
+            </div>
+          </div>
+          <button type="button" class="aura-menu-item" role="menuitem" id="more-limits">What can't you do?</button>
+          <button type="button" class="aura-menu-item" role="menuitem" id="more-status">My status</button>
+          <div class="aura-menu-divider"></div>
+          <div class="aura-menu-voice-wrap">
+            <label for="aura-stage-voice-picker" class="font-xs muted">Voice:</label>
+            <select id="aura-stage-voice-picker" class="voice-picker-select font-xs" aria-label="Choose voice"></select>
+          </div>
+          <div class="aura-menu-admin-group" id="more-admin-group" hidden>
+            <div class="aura-menu-divider"></div>
+            <span class="aura-menu-header font-xs muted">Admin Demos</span>
+            <button type="button" class="aura-menu-item" role="menuitem" id="more-demo-safe">Safe request</button>
+            <button type="button" class="aura-menu-item" role="menuitem" id="more-demo-attack">Attack example</button>
+            <div class="aura-demo-confirm" id="more-demo-confirm" hidden>
+              <span class="aura-demo-confirm-text font-xs">This counts as one strike (3 lock the account). Send it?</span>
+              <div class="aura-demo-confirm-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="more-demo-confirm-send">Send</button>
+                <button type="button" class="btn btn-sm" id="more-demo-confirm-cancel">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- History Drawer -->
+        <div class="aura-history-drawer" id="aura-history-drawer" hidden role="dialog" aria-modal="true" aria-label="Chat History">
+          <div class="aura-drawer-header">
+            <span class="aura-drawer-title">Chat History</span>
+            <button type="button" class="aura-icon-btn aura-drawer-close" id="aura-history-close" aria-label="Close history">&times;</button>
+          </div>
+          <div class="aura-drawer-body" id="aura-drawer-body"></div>
+        </div>
+        <div class="aura-drawer-backdrop" id="aura-history-backdrop" hidden></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Global Toast Notification Container -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
@@ -277,6 +573,10 @@
   <script src="/static/js/app.js"></script>
   <script src="/static/js/shortcuts.js"></script>
   <script src="/static/js/shell.js"></script>
+  <script src="/static/js/aura_voice.js"></script>
+  <script src="/static/js/aura_mascot.js"></script>
+  <script src="/static/js/aura_helper.js"></script>
+  <script src="/static/js/aura_stage.js"></script>
 
   {% block extra_js %}{% endblock %}
 </body>

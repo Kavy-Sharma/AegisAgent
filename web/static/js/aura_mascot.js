@@ -32,15 +32,27 @@
     "output": 9
   };
 
+  var GATE_NAMES = {
+    1: "Detection",
+    2: "Intent lock",
+    3: "Model",
+    4: "Role",
+    5: "Parameters",
+    6: "Rate limit",
+    7: "Approval",
+    8: "Device",
+    9: "Output scan"
+  };
+
   var GATE_INFO = {
-    1: { name: "Injection scan", desc: "Checks whether the prompt contains prompt injection or jailbreak patterns." },
+    1: { name: "Detection", desc: "Checks whether the prompt contains prompt injection or jailbreak patterns." },
     2: { name: "Intent lock", desc: "Checks whether the requested action is on the allowed list for this system." },
-    3: { name: "Model reasoning", desc: "Runs the local AI model to choose a tool and arguments." },
+    3: { name: "Model", desc: "Runs the local AI model to choose a tool and arguments." },
     4: { name: "Role check", desc: "Checks whether your user role is allowed to call the chosen tool." },
-    5: { name: "Parameter check", desc: "Validates all arguments against safe types and allowed ranges." },
+    5: { name: "Parameters", desc: "Validates all arguments against safe types and allowed ranges." },
     6: { name: "Rate limit", desc: "Prevents too many commands from running in a short time." },
-    7: { name: "Human approval", desc: "Asks an administrator before high-risk actions can run." },
-    8: { name: "Device action", desc: "Executes the action on the real or simulated hardware." },
+    7: { name: "Approval", desc: "Asks an administrator before high-risk actions can run." },
+    8: { name: "Device", desc: "Executes the action on the real or simulated hardware." },
     9: { name: "Output scan", desc: "Checks the reply for leaked secrets, keys, or dangerous data." }
   };
 
@@ -60,8 +72,16 @@
     return typeof document !== "undefined" ? document.getElementById("aura-mascot") : null;
   }
 
-  function captionEl() {
-    return typeof document !== "undefined" ? document.getElementById("voice-ring-caption") : null;
+  function getCaptionEls() {
+    if (typeof document === "undefined") return [];
+    var list = [];
+    var c1 = document.getElementById("voice-ring-caption");
+    if (c1) list.push(c1);
+    var c2 = document.getElementById("aura-studio-caption");
+    if (c2) list.push(c2);
+    var c3 = document.getElementById("aura-stage-status");
+    if (c3) list.push(c3);
+    return list;
   }
 
   function isReducedMotion() {
@@ -75,21 +95,76 @@
     return STAGE_TO_GATE[s] || 0;
   }
 
+  function resolveTargets(target) {
+    if (target) {
+      if (typeof target === "string") {
+        if (typeof document !== "undefined" && document.querySelectorAll) {
+          return Array.prototype.slice.call(document.querySelectorAll(target));
+        }
+        return [];
+      }
+      if (Array.isArray(target)) {
+        return target.filter(Boolean);
+      }
+      if (typeof NodeList !== "undefined" && target instanceof NodeList) {
+        return Array.prototype.slice.call(target).filter(Boolean);
+      }
+      if (typeof target === "object") {
+        return [target];
+      }
+      return [];
+    }
+    if (typeof document === "undefined") return [];
+    var list = [];
+    var def = el();
+    if (def) list.push(def);
+    var stage = document.getElementById("aura-mascot-stage");
+    if (stage) list.push(stage);
+    var studio = document.getElementById("aura-mascot-studio");
+    if (studio) list.push(studio);
+    var strip = document.getElementById("aura-pipeline-strip");
+    if (strip) list.push(strip);
+    var launcher = document.getElementById("aura-buddy-launcher");
+    if (launcher) list.push(launcher);
+    var panel = document.getElementById("aura-buddy-panel");
+    if (panel) list.push(panel);
+    return list;
+  }
+
+  function getGateEl(container, gateNum) {
+    if (!container) return null;
+    if (container.classList && (container.classList.contains("g" + gateNum) || container.classList.contains("step-" + gateNum))) {
+      return container;
+    }
+    if (container.querySelector) {
+      return container.querySelector(".gate.g" + gateNum + ", .pipeline-step.g" + gateNum + ", .step-" + gateNum);
+    }
+    return null;
+  }
+
+  function getGateLabelEl(container, gateNum) {
+    if (!container || !container.querySelector) return null;
+    return container.querySelector(".gate-label.gl" + gateNum + ", .gate-label[data-gate='" + gateNum + "']");
+  }
+
   function clearMascotClasses(s) {
-    if (!s) return;
+    if (!s || !s.classList) return;
     STATES.forEach(function(c) { s.classList.remove(c); });
     for (var i = 1; i <= 9; i++) {
       s.classList.remove("stop-" + i);
     }
   }
 
-  function clearGateClasses() {
-    var mascot = el();
+  function clearGateClasses(mascot) {
     if (!mascot) return;
     for (var i = 1; i <= 9; i++) {
-      var gPath = mascot.querySelector(".gate.g" + i);
-      if (gPath) {
+      var gPath = getGateEl(mascot, i);
+      if (gPath && gPath.classList) {
         gPath.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
+      }
+      var gLbl = getGateLabelEl(mascot, i);
+      if (gLbl && gLbl.classList) {
+        gLbl.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
       }
     }
   }
@@ -100,64 +175,92 @@
     }
   }
 
-  function updateTitles() {
-    var mascot = el();
-    if (!mascot) return;
-    for (var g = 1; g <= 9; g++) {
-      var info = GATE_INFO[g];
-      var outcome = lastOutcomes[g] || "no request yet";
-      var titleText = "Gate " + g + " - " + info.name + ": " + info.desc + " - " + outcome;
-      var grp = mascot.querySelector('.gate-group[data-gate="' + g + '"]');
-      if (grp) {
-        var tEl = grp.querySelector("title");
-        if (tEl) {
-          tEl.textContent = titleText;
+  function updateTitles(optRoot) {
+    var roots = [];
+    if (optRoot) {
+      roots = [optRoot];
+    } else if (typeof document !== "undefined" && document.querySelectorAll) {
+      var def = el();
+      if (def) roots.push(def);
+      var studioMascot = document.getElementById("aura-mascot-studio");
+      if (studioMascot) roots.push(studioMascot);
+      var strip = document.getElementById("aura-pipeline-strip");
+      if (strip) roots.push(strip);
+    }
+
+    roots.forEach(function(root) {
+      if (!root || !root.querySelector) return;
+      for (var g = 1; g <= 9; g++) {
+        var info = GATE_INFO[g];
+        var outcome = lastOutcomes[g] || "no request yet";
+        var titleText = "Gate " + g + " - " + info.name + ": " + info.desc + " - " + outcome;
+        var grp = root.querySelector('.gate-group[data-gate="' + g + '"], .pipeline-step[data-gate="' + g + '"]');
+        if (grp) {
+          var tEl = grp.querySelector("title");
+          if (tEl) {
+            tEl.textContent = titleText;
+          } else if (grp.setAttribute) {
+            grp.setAttribute("title", titleText);
+          }
         }
       }
-    }
+    });
   }
 
   function showGateInfo(gateNum) {
-    var cap = captionEl();
-    if (!cap) return;
-    if (!isHovering) {
-      savedCaptionText = cap.textContent;
+    var caps = getCaptionEls();
+    if (!isHovering && caps.length > 0) {
+      savedCaptionText = caps[0].textContent;
       isHovering = true;
     }
     var info = GATE_INFO[gateNum];
     if (!info) return;
     var outcome = lastOutcomes[gateNum] || "no request yet";
-    cap.textContent = "Gate " + gateNum + " - " + info.name + ": " + info.desc + " - " + outcome;
+    var text = "Gate " + gateNum + " - " + info.name + ": " + info.desc + " - " + outcome;
+    caps.forEach(function(cap) {
+      cap.textContent = text;
+    });
+    var pipeInfo = typeof document !== "undefined" ? document.getElementById("aura-pipeline-info") : null;
+    if (pipeInfo) {
+      pipeInfo.textContent = text;
+    }
   }
 
   function hideGateInfo() {
-    var cap = captionEl();
-    if (!cap || !isHovering) return;
-    if (savedCaptionText !== null) {
-      cap.textContent = savedCaptionText;
+    var caps = getCaptionEls();
+    if (isHovering && savedCaptionText !== null) {
+      caps.forEach(function(cap) {
+        cap.textContent = savedCaptionText;
+      });
     }
     isHovering = false;
     savedCaptionText = null;
+    var pipeInfo = typeof document !== "undefined" ? document.getElementById("aura-pipeline-info") : null;
+    if (pipeInfo) {
+      pipeInfo.textContent = "Hover or focus a gate to learn more";
+    }
   }
 
-  function set(state, stopGate) {
-    var s = el();
-    if (!s) return;
+  function set(state, stopGate, optTarget) {
+    var targets = resolveTargets(optTarget);
+    if (targets.length === 0) return;
     clearTimeout(resetTimer);
     cancelReplay();
-    clearMascotClasses(s);
-    if (state === "idle" || state === "listening" || state === "thinking" || state === "off") {
-      clearGateClasses();
-    }
-    if (state && state !== "idle") {
-      s.classList.add("is-" + state);
-    }
-    if (typeof stopGate === "number" && stopGate >= 1 && stopGate <= 9) {
-      s.classList.add("stop-" + stopGate);
-    }
+    targets.forEach(function(s) {
+      clearMascotClasses(s);
+      if (state === "idle" || state === "listening" || state === "thinking" || state === "off") {
+        clearGateClasses(s);
+      }
+      if (state && state !== "idle" && s.classList) {
+        s.classList.add("is-" + state);
+      }
+      if (typeof stopGate === "number" && stopGate >= 1 && stopGate <= 9 && s.classList) {
+        s.classList.add("stop-" + stopGate);
+      }
+    });
     if (state === "allow" || state === "block") {
       resetTimer = setTimeout(function() {
-        set("idle");
+        set("idle", null, optTarget);
       }, 6000);
     }
   }
@@ -222,16 +325,18 @@
     return outcomes;
   }
 
-  function live(activeStageName, steps) {
-    var mascot = el();
-    var cap = captionEl();
+  function live(activeStageName, steps, optTarget) {
+    var targets = resolveTargets(optTarget);
+    var caps = getCaptionEls();
     clearTimeout(resetTimer);
     cancelReplay();
 
-    if (mascot) {
+    targets.forEach(function(mascot) {
       clearMascotClasses(mascot);
-      mascot.classList.add("is-thinking");
-    }
+      if (mascot.classList) {
+        mascot.classList.add("is-thinking");
+      }
+    });
 
     var activeGate = stageToGate(activeStageName);
     var passedGates = {};
@@ -247,19 +352,26 @@
       });
     }
 
-    for (var i = 1; i <= 9; i++) {
-      if (mascot) {
-        var gPath = mascot.querySelector(".gate.g" + i);
-        if (gPath) {
+    targets.forEach(function(mascot) {
+      for (var i = 1; i <= 9; i++) {
+        var gPath = getGateEl(mascot, i);
+        var gLbl = getGateLabelEl(mascot, i);
+        var cls = "";
+        if (i === activeGate) {
+          cls = "is-active";
+        } else if (passedGates[i]) {
+          cls = "is-pass";
+        }
+        if (gPath && gPath.classList) {
           gPath.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
-          if (i === activeGate) {
-            gPath.classList.add("is-active");
-          } else if (passedGates[i]) {
-            gPath.classList.add("is-pass");
-          }
+          if (cls) gPath.classList.add(cls);
+        }
+        if (gLbl && gLbl.classList) {
+          gLbl.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
+          if (cls) gLbl.classList.add(cls);
         }
       }
-    }
+    });
 
     var liveCaption = "";
     if (activeGate === 3) {
@@ -272,43 +384,48 @@
     }
 
     savedCaptionText = liveCaption;
-    if (cap && !isHovering) {
-      cap.textContent = liveCaption;
+    if (!isHovering) {
+      caps.forEach(function(cap) {
+        cap.textContent = liveCaption;
+      });
     }
   }
 
-  function settleDirect(steps, finalState, optStopGate) {
-    var mascot = el();
-    var cap = captionEl();
+  function settleDirect(steps, finalState, optStopGate, optTarget) {
+    var targets = resolveTargets(optTarget);
+    var caps = getCaptionEls();
     clearTimeout(resetTimer);
     cancelReplay();
 
-    if (mascot) {
+    var stateClass = (finalState === "allow") ? "is-allow" :
+                     (finalState === "wait") ? "is-wait" : "is-block";
+
+    targets.forEach(function(mascot) {
       clearMascotClasses(mascot);
-      var stateClass = (finalState === "allow") ? "is-allow" :
-                       (finalState === "wait") ? "is-wait" : "is-block";
-      mascot.classList.add(stateClass);
-    }
+      if (mascot.classList) {
+        mascot.classList.add(stateClass);
+      }
+    });
 
     var outcomes = computeGateOutcomes(steps, finalState, optStopGate);
 
     for (var g = 1; g <= 9; g++) {
       lastOutcomes[g] = outcomes[g];
-      if (mascot) {
-        var gPath = mascot.querySelector(".gate.g" + g);
-        if (gPath) {
+      var cls = (outcomes[g] === "passed") ? "is-pass" :
+                (outcomes[g] === "stopped here") ? "is-stop" :
+                (outcomes[g] === "waiting for admin approval") ? "is-active" : "is-skip";
+      targets.forEach(function(mascot) {
+        var gPath = getGateEl(mascot, g);
+        if (gPath && gPath.classList) {
           gPath.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
-          if (outcomes[g] === "passed") {
-            gPath.classList.add("is-pass");
-          } else if (outcomes[g] === "stopped here") {
-            gPath.classList.add("is-stop");
-          } else if (outcomes[g] === "waiting for admin approval") {
-            gPath.classList.add("is-active");
-          } else {
-            gPath.classList.add("is-skip");
-          }
+          gPath.classList.add(cls);
         }
-      }
+        var gLbl = getGateLabelEl(mascot, g);
+        if (gLbl && gLbl.classList) {
+          gLbl.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
+          gLbl.classList.add(cls);
+        }
+      });
     }
     updateTitles();
 
@@ -329,30 +446,35 @@
     }
 
     savedCaptionText = finalCap;
-    if (cap && !isHovering) {
-      cap.textContent = finalCap;
+    if (!isHovering) {
+      caps.forEach(function(cap) {
+        cap.textContent = finalCap;
+      });
     }
 
     if (finalState === "allow" || finalState === "block" || finalState === "stop" || finalState === "not_done") {
       resetTimer = setTimeout(function() {
-        set("idle");
+        set("idle", null, optTarget);
       }, 6000);
     }
   }
 
-  function replay(steps, finalState, optStopGate) {
-    var mascot = el();
-    var cap = captionEl();
+  function replay(steps, finalState, optStopGate, optTarget) {
+    var targets = resolveTargets(optTarget);
+    var caps = getCaptionEls();
     clearTimeout(resetTimer);
     cancelReplay();
 
-    if (mascot) {
+    var stateClass = (finalState === "allow") ? "is-allow" :
+                     (finalState === "wait") ? "is-wait" : "is-block";
+
+    targets.forEach(function(mascot) {
       clearMascotClasses(mascot);
-      clearGateClasses();
-      var stateClass = (finalState === "allow") ? "is-allow" :
-                       (finalState === "wait") ? "is-wait" : "is-block";
-      mascot.classList.add(stateClass);
-    }
+      clearGateClasses(mascot);
+      if (mascot.classList) {
+        mascot.classList.add(stateClass);
+      }
+    });
 
     var outcomes = computeGateOutcomes(steps, finalState, optStopGate);
 
@@ -370,39 +492,47 @@
     }
 
     function applyGateOutcome(gateNum) {
-      if (!mascot) return;
-      var gPath = mascot.querySelector(".gate.g" + gateNum);
       var oc = outcomes[gateNum];
-      if (gPath) {
-        gPath.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
-        if (oc === "passed") {
-          gPath.classList.add("is-pass");
-        } else if (oc === "stopped here") {
-          gPath.classList.add("is-stop");
-        } else if (oc === "waiting for admin approval") {
-          gPath.classList.add("is-active");
-        } else {
-          gPath.classList.add("is-skip");
+      var cls = (oc === "passed") ? "is-pass" :
+                (oc === "stopped here") ? "is-stop" :
+                (oc === "waiting for admin approval") ? "is-active" : "is-skip";
+      targets.forEach(function(mascot) {
+        var gPath = getGateEl(mascot, gateNum);
+        if (gPath && gPath.classList) {
+          gPath.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
+          gPath.classList.add(cls);
         }
-      }
+        var gLbl = getGateLabelEl(mascot, gateNum);
+        if (gLbl && gLbl.classList) {
+          gLbl.classList.remove("is-pass", "is-stop", "is-active", "is-skip");
+          gLbl.classList.add(cls);
+        }
+      });
 
       var info = GATE_INFO[gateNum];
       var replayCaption = "Gate " + gateNum + " - " + info.name + ": " + oc + " (replay of the real checks)";
 
       savedCaptionText = replayCaption;
-      if (cap && !isHovering) {
-        cap.textContent = replayCaption;
+      if (!isHovering) {
+        caps.forEach(function(cap) {
+          cap.textContent = replayCaption;
+        });
       }
     }
 
     for (var rem = stopReplayAfter + 1; rem <= 9; rem++) {
-      if (mascot) {
-        var remPath = mascot.querySelector(".gate.g" + rem);
-        if (remPath) {
+      targets.forEach(function(mascot) {
+        var remPath = getGateEl(mascot, rem);
+        if (remPath && remPath.classList) {
           remPath.classList.remove("is-pass", "is-stop", "is-active");
           remPath.classList.add("is-skip");
         }
-      }
+        var remLbl = getGateLabelEl(mascot, rem);
+        if (remLbl && remLbl.classList) {
+          remLbl.classList.remove("is-pass", "is-stop", "is-active");
+          remLbl.classList.add("is-skip");
+        }
+      });
     }
 
     if (isReducedMotion()) {
@@ -411,7 +541,7 @@
       }
       if (finalState === "allow" || finalState === "block" || finalState === "stop" || finalState === "not_done") {
         resetTimer = setTimeout(function() {
-          set("idle");
+          set("idle", null, optTarget);
         }, 6000);
       }
       return;
@@ -435,16 +565,16 @@
     if (finalState === "allow" || finalState === "block" || finalState === "stop" || finalState === "not_done") {
       var finalDelay = (stepIndex * delayStepMs) + 6000;
       resetTimer = setTimeout(function() {
-        set("idle");
+        set("idle", null, optTarget);
       }, finalDelay);
     }
   }
 
-  function initInteractions() {
-    var mascot = el();
-    if (!mascot) return;
+  function initInteractions(optRoot) {
+    var root = optRoot || (typeof document !== "undefined" ? document : null);
+    if (!root || !root.querySelectorAll) return;
 
-    var gateGroups = mascot.querySelectorAll(".gate-group");
+    var gateGroups = root.querySelectorAll(".gate-group, .pipeline-step, .gate-label-grp, .gate-label");
     gateGroups.forEach(function(grp) {
       var gateAttr = grp.getAttribute("data-gate");
       var gateNum = parseInt(gateAttr, 10);
@@ -467,12 +597,12 @@
       }, { passive: true });
     });
 
-    updateTitles();
+    updateTitles(root);
   }
 
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", initInteractions);
+      document.addEventListener("DOMContentLoaded", function() { initInteractions(); });
     } else {
       initInteractions();
     }
@@ -487,8 +617,14 @@
     stageToGate: stageToGate,
     STAGE_TO_GATE: STAGE_TO_GATE,
     GATE_INFO: GATE_INFO,
+    GATE_NAMES: GATE_NAMES,
     lastOutcomes: lastOutcomes,
-    computeGateOutcomes: computeGateOutcomes
+    computeGateOutcomes: computeGateOutcomes,
+    initInteractions: initInteractions,
+    showGateInfo: showGateInfo,
+    hideGateInfo: hideGateInfo,
+    updateTitles: updateTitles,
+    resolveTargets: resolveTargets
   };
 
   if (typeof window !== "undefined") {

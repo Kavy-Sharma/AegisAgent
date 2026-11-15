@@ -555,6 +555,7 @@
               say: say,
               why: why
             });
+            window.__auraLastResult = { decision: dec, stopped_at: isAllow ? null : stopStage, reason: say };
             scrollThreadToBottom();
             if (isNotDone || dec === "ERROR") {
               showRetryButton(host, text);

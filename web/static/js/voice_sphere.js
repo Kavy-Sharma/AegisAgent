@@ -534,16 +534,21 @@
     return cachedVoice || chosenVoice;
   }
 
+  var SphereExports = {
+    buildSpokenText: buildSpokenText,
+    cleanChatReply: cleanChatReply,
+    formatTemperature: formatTemperature,
+    cleanSpokenText: cleanSpokenText,
+    scoreVoice: scoreVoice,
+    pickVoice: pickVoice,
+    TOOL_PHRASES: TOOL_PHRASES
+  };
+
+  if (typeof window !== "undefined") {
+    window.VoiceSphere = SphereExports;
+  }
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {
-      buildSpokenText: buildSpokenText,
-      cleanChatReply: cleanChatReply,
-      formatTemperature: formatTemperature,
-      cleanSpokenText: cleanSpokenText,
-      scoreVoice: scoreVoice,
-      pickVoice: pickVoice,
-      TOOL_PHRASES: TOOL_PHRASES
-    };
+    module.exports = SphereExports;
   }
 
   if (typeof document === "undefined") return;
@@ -1312,6 +1317,7 @@
       setResultVisual(kind, badge, plainSentence, metaText);
       addHistoryEntry(text, kind, histLabel || badge);
       lastPlainReply = plainSentence;
+      window.__auraLastResult = { decision: kind === "allow" ? "ALLOW" : (kind === "wait" ? "WAITING" : "BLOCK"), stopped_at: kind === "allow" ? null : stoppedAt, reason: plainSentence || rawSayForRail };
       if (replayBtn) replayBtn.disabled = !plainSentence;
 
       if (resultCard && resultCard.scrollIntoView) {
