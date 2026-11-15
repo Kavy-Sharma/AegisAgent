@@ -1,0 +1,1226 @@
+/* ==========================================================================
+   Aura Companion Stage (Scoped Under .as-root)
+   Source of Truth: docs/design/aura_companion_prototype
+   ========================================================================== */
+
+.as-root {
+  --as-bg: #060b16;
+  --as-ink: #e8eefb;
+  --as-mut: #8ea1c2;
+  --as-line: #1f3050;
+  --as-card: rgba(16, 28, 48, 0.62);
+  --as-mood: #5ee6d0;
+  --as-pass: #6be38f;
+  --as-block: #ff6b5e;
+  --as-wait: #8fb4ff;
+  --as-dim: #2b3b55;
+  --as-head: #14223a;
+  --as-visor: #08111d;
+
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) 1fr minmax(280px, 340px);
+  grid-template-rows: 56px 1fr auto;
+  grid-template-areas: "top top top" "left center right" "dock dock dock";
+  gap: 0 20px;
+  padding: 0 20px;
+  overflow: hidden;
+  background: var(--as-bg);
+  color: var(--as-ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+  box-sizing: border-box;
+}
+
+.as-root * {
+  box-sizing: border-box;
+}
+
+.as-root button,
+.as-root input {
+  font: inherit;
+  color: inherit;
+}
+
+.as-root button {
+  cursor: pointer;
+}
+
+.as-root :focus-visible {
+  outline: 2px solid var(--as-mood);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Mood Variants on .as-root
+   -------------------------------------------------------------------------- */
+.as-root.as-m-idle { --as-mood: #5ee6d0; }
+.as-root.as-m-think { --as-mood: #8fb4ff; }
+.as-root.as-m-allow { --as-mood: #6be38f; }
+.as-root.as-m-block { --as-mood: #ff6b5e; }
+.as-root.as-m-wait { --as-mood: #8fb4ff; }
+.as-root.as-m-off { --as-mood: #6b7b96; }
+
+/* --------------------------------------------------------------------------
+   Aurora Background
+   -------------------------------------------------------------------------- */
+.as-root .as-aurora,
+.as-root .as-aurora::before,
+.as-root .as-aurora::after {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+}
+
+.as-root .as-aurora {
+  background: radial-gradient(40% 40% at 50% 38%, color-mix(in srgb, var(--as-mood) 22%, transparent), transparent 70%);
+  transition: background 1s;
+}
+
+.as-root .as-aurora::before {
+  content: "";
+  background: radial-gradient(30% 30% at 20% 70%, rgba(80, 110, 255, 0.18), transparent 70%);
+  animation: as-drift 18s ease-in-out infinite alternate;
+}
+
+.as-root .as-aurora::after {
+  content: "";
+  background: radial-gradient(30% 30% at 80% 30%, rgba(94, 230, 208, 0.14), transparent 70%);
+  animation: as-drift 22s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes as-drift {
+  to { transform: translate(6%, -4%) scale(1.1); }
+}
+
+/* --------------------------------------------------------------------------
+   Particle Canvas & Block Vignette
+   -------------------------------------------------------------------------- */
+.as-root .as-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.as-root .as-vig {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 160px 20px rgba(255, 107, 94, 0);
+  transition: box-shadow 0.5s;
+}
+
+.as-root.as-m-block .as-vig {
+  box-shadow: inset 0 0 180px 30px rgba(255, 107, 94, 0.38);
+}
+
+/* --------------------------------------------------------------------------
+   Top Bar
+   -------------------------------------------------------------------------- */
+.as-root .as-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 2;
+}
+
+.as-root .as-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.as-root .as-pill {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--as-line);
+  color: var(--as-mut);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.as-root .as-pill b,
+.as-root .as-pill .as-dot-pass {
+  color: var(--as-pass);
+  font-weight: 600;
+}
+
+.as-root .as-pill .as-dot-wait {
+  color: var(--as-wait);
+}
+
+.as-root .as-pill .as-dot-block {
+  color: var(--as-block);
+}
+
+.as-root .as-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.as-root .as-ib {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--as-line);
+  background: var(--as-card);
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  color: var(--as-ink);
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  padding: 0;
+}
+
+.as-root .as-ib:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--as-mood);
+}
+
+.as-root .as-ib.as-off,
+.as-root .as-ib[aria-pressed="false"] {
+  opacity: 0.5;
+}
+
+.as-root .as-ib svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.as-root .as-back-link {
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.as-root .as-back-link:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--as-mood);
+  color: var(--as-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Columns & Cards
+   -------------------------------------------------------------------------- */
+.as-root .as-col {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 8px 0 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--as-line) transparent;
+}
+
+.as-root .as-left { grid-area: left; }
+.as-root .as-right { grid-area: right; }
+
+.as-root .as-card {
+  background: var(--as-card);
+  border: 1px solid var(--as-line);
+  border-radius: 18px;
+  padding: 14px 16px;
+  backdrop-filter: blur(10px);
+  animation: as-slide 0.6s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.as-root .as-left .as-card { --as-sx: -24px; }
+.as-root .as-right .as-card { --as-sx: 24px; }
+.as-root .as-card:nth-child(2) { animation-delay: 0.12s; }
+
+@keyframes as-slide {
+  from { opacity: 0; transform: translateX(var(--as-sx, 0)); }
+}
+
+.as-root .as-card h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--as-mut);
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* --------------------------------------------------------------------------
+   Virtual Home Card & Tiles
+   -------------------------------------------------------------------------- */
+.as-root .as-homeg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.as-root .as-tile {
+  border: 1px solid var(--as-line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  transition: background 0.4s, border-color 0.4s;
+}
+
+.as-root .as-tile small {
+  display: block;
+  color: var(--as-mut);
+  font-size: 11.5px;
+}
+
+.as-root .as-tile b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.as-root .as-tile.as-on {
+  background: color-mix(in srgb, var(--as-pass) 16%, transparent);
+  border-color: color-mix(in srgb, var(--as-pass) 55%, transparent);
+}
+
+.as-root .as-tile.as-hot {
+  background: color-mix(in srgb, var(--as-block) 18%, transparent);
+  border-color: var(--as-block);
+  animation: as-ring 0.9s ease-in-out infinite;
+}
+
+.as-root .as-tile.as-flash {
+  animation: as-flash 0.9s;
+}
+
+@keyframes as-flash {
+  30% { transform: scale(1.05); box-shadow: 0 0 0 4px color-mix(in srgb, var(--as-mood) 35%, transparent); }
+}
+
+@keyframes as-ring {
+  50% { transform: rotate(-1.5deg); }
+}
+
+/* --------------------------------------------------------------------------
+   Approvals Card
+   -------------------------------------------------------------------------- */
+.as-root .as-appr {
+  display: grid;
+  gap: 8px;
+}
+
+.as-root .as-ap {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #34507f;
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: rgba(143, 180, 255, 0.08);
+}
+
+.as-root .as-ap .as-r {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.as-root .as-ap em {
+  font-style: normal;
+  color: var(--as-wait);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.as-root .as-bar {
+  height: 4px;
+  border-radius: 4px;
+  background: #1a2a48;
+  overflow: hidden;
+}
+
+.as-root .as-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--as-wait);
+  transform-origin: left;
+  animation: as-cd 60s linear forwards;
+}
+
+@keyframes as-cd {
+  to { transform: scaleX(0); }
+}
+
+.as-root .as-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.as-root .as-btn {
+  border: 1px solid #3a5280;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 99px;
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--as-ink);
+  transition: filter 0.15s, background 0.15s;
+}
+
+.as-root .as-btn.as-go {
+  background: var(--as-pass);
+  color: #06210f;
+  border-color: var(--as-pass);
+  font-weight: 600;
+}
+
+.as-root .as-btn:hover {
+  filter: brightness(1.15);
+}
+
+.as-root .as-muted {
+  color: var(--as-mut);
+  font-size: 13px;
+}
+
+.as-root .as-link {
+  color: var(--as-mood);
+  text-decoration: underline;
+  font-size: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Decision Journey
+   -------------------------------------------------------------------------- */
+.as-root .as-jr {
+  display: grid;
+  gap: 2px;
+}
+
+.as-root .as-js {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 4px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.as-root .as-js .as-d {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--as-dim);
+  justify-self: center;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+
+.as-root .as-js small {
+  color: var(--as-mut);
+  font-variant-numeric: tabular-nums;
+}
+
+.as-root .as-js[data-s=pass] .as-d {
+  background: var(--as-pass);
+  box-shadow: 0 0 10px var(--as-pass);
+}
+
+.as-root .as-js[data-s=active] .as-d {
+  background: var(--as-wait);
+  box-shadow: 0 0 12px var(--as-wait);
+  animation: as-pulse 1s infinite;
+}
+
+.as-root .as-js[data-s=stop] .as-d {
+  background: var(--as-block);
+  box-shadow: 0 0 12px var(--as-block);
+}
+
+.as-root .as-js[data-s=stop] {
+  background: rgba(255, 107, 94, 0.1);
+}
+
+.as-root .as-js[data-s=skip] { opacity: 0.5; }
+.as-root .as-js[data-s=none] { opacity: 0.65; }
+
+@keyframes as-pulse {
+  50% { opacity: 0.35; }
+}
+
+.as-root .as-verdict {
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  margin-bottom: 8px;
+  min-height: 2.6em;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
+   Center Zone: Big Aura & 9-Gate Ring
+   -------------------------------------------------------------------------- */
+.as-root .as-center {
+  grid-area: center;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  justify-items: center;
+  align-content: center;
+  padding: 0 0 8px;
+  min-height: 0;
+  gap: 6px;
+}
+
+.as-root .as-ringbox {
+  width: min(480px, 92%, 52dvh);
+  animation: as-pop 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes as-pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+.as-root .as-aura {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  display: block;
+}
+
+.as-root .as-gate {
+  fill: none;
+  stroke: var(--as-dim);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke 0.3s, filter 0.3s;
+}
+
+.as-root .as-gate.as-is-pass {
+  stroke: var(--as-pass);
+  filter: drop-shadow(0 0 5px var(--as-pass));
+}
+
+.as-root .as-gate.as-is-active {
+  stroke: var(--as-wait);
+  filter: drop-shadow(0 0 7px var(--as-wait));
+  animation: as-pulse 1s infinite;
+}
+
+.as-root .as-gate.as-is-stop {
+  stroke: var(--as-block);
+  filter: drop-shadow(0 0 8px var(--as-block));
+}
+
+.as-root .as-gl {
+  fill: #7f93b5;
+  font: 600 10.5px system-ui, -apple-system, sans-serif;
+  text-anchor: middle;
+  transition: fill 0.3s;
+  pointer-events: none;
+  user-select: none;
+}
+
+.as-root .as-gl.as-is-pass { fill: #8fe6a8; }
+.as-root .as-gl.as-is-active { fill: #b8cdff; }
+.as-root .as-gl.as-is-stop { fill: #ff9a90; }
+
+/* --------------------------------------------------------------------------
+   Traveling Spark Angles (.as-sp0 through .as-sp8)
+   -------------------------------------------------------------------------- */
+.as-root .as-sparkg {
+  transform-box: view-box;
+  transform-origin: 130px 130px;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0;
+}
+
+.as-root.as-m-think .as-sparkg,
+.as-root.as-m-wait .as-sparkg,
+.as-root.as-touring .as-sparkg {
+  opacity: 1;
+}
+
+.as-root .as-sparkg circle {
+  fill: #fff;
+  filter: drop-shadow(0 0 8px var(--as-mood));
+}
+
+.as-root .as-sp0 { transform: rotate(20deg); }
+.as-root .as-sp1 { transform: rotate(60deg); }
+.as-root .as-sp2 { transform: rotate(100deg); }
+.as-root .as-sp3 { transform: rotate(140deg); }
+.as-root .as-sp4 { transform: rotate(180deg); }
+.as-root .as-sp5 { transform: rotate(220deg); }
+.as-root .as-sp6 { transform: rotate(260deg); }
+.as-root .as-sp7 { transform: rotate(300deg); }
+.as-root .as-sp8 { transform: rotate(340deg); }
+
+/* --------------------------------------------------------------------------
+   Aura Character Features
+   -------------------------------------------------------------------------- */
+.as-root .as-body {
+  animation: as-float 4.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes as-float {
+  50% { transform: translateY(-5px); }
+}
+
+.as-root .as-head {
+  fill: var(--as-head);
+  stroke: color-mix(in srgb, var(--as-mood) 45%, #26406a);
+  stroke-width: 2;
+  transition: stroke 0.5s;
+}
+
+.as-root .as-visor { fill: var(--as-visor); }
+.as-root .as-shine { fill: rgba(255, 255, 255, 0.07); }
+.as-root .as-ant { stroke: #2c4670; stroke-width: 3; stroke-linecap: round; }
+.as-root .as-bulb {
+  fill: var(--as-mood);
+  filter: drop-shadow(0 0 7px var(--as-mood));
+  animation: as-pulse 2.4s infinite;
+}
+
+.as-root .as-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: as-blink 5.5s infinite;
+}
+
+@keyframes as-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+
+.as-root .as-eye {
+  fill: var(--as-mood);
+  filter: drop-shadow(0 0 6px var(--as-mood));
+  transition: fill 0.4s;
+}
+
+.as-root .as-spk { fill: #fff; opacity: 0.9; }
+
+.as-root .as-eset { opacity: 0; transition: opacity 0.25s; }
+.as-root .as-eset.as-show { opacity: 1; }
+
+.as-root .as-eline {
+  fill: none;
+  stroke: var(--as-mood);
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px var(--as-mood));
+}
+
+.as-root .as-mouth {
+  fill: none;
+  stroke: var(--as-mood);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  transition: stroke 0.4s;
+}
+
+.as-root .as-mtalk {
+  fill: var(--as-mood);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.as-root.as-speaking .as-mtalk {
+  opacity: 1;
+  animation: as-talk 0.22s ease-in-out infinite alternate;
+}
+
+.as-root.as-speaking .as-mouth {
+  opacity: 0;
+}
+
+@keyframes as-talk {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1.2); }
+}
+
+.as-root .as-cheek {
+  fill: #ff9db0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.as-root.as-m-allow .as-cheek {
+  opacity: 0.55;
+}
+
+/* --------------------------------------------------------------------------
+   Status, Subtitles & Notes
+   -------------------------------------------------------------------------- */
+.as-root .as-status {
+  font-size: 13px;
+  color: var(--as-mut);
+  text-align: center;
+  min-height: 1.4em;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.as-root .as-mood {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+  padding: 3px 11px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--as-mood) 50%, transparent);
+  color: var(--as-mood);
+  background: color-mix(in srgb, var(--as-mood) 10%, transparent);
+}
+
+.as-root .as-mood i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--as-mood);
+  box-shadow: 0 0 8px var(--as-mood);
+}
+
+.as-root .as-say {
+  text-align: center;
+  max-width: 760px;
+  display: grid;
+  gap: 6px;
+  padding: 0 10px;
+  min-height: 112px;
+  align-content: start;
+}
+
+.as-root .as-you {
+  font-size: 13px;
+  color: var(--as-mut);
+  min-height: 1.2em;
+}
+
+.as-root .as-said {
+  font-size: clamp(20px, 2.3vw, 28px);
+  line-height: 1.3;
+  font-weight: 560;
+  text-wrap: balance;
+}
+
+.as-root .as-say .as-cur::after {
+  content: "|";
+  margin-left: 2px;
+  animation: as-pulse 1s infinite;
+}
+
+.as-root .as-note {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--as-mut);
+  min-height: 34px;
+}
+
+.as-root .as-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.as-root .as-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2b3b55;
+}
+
+.as-root .as-dots i.as-on {
+  background: var(--as-block);
+  box-shadow: 0 0 8px var(--as-block);
+}
+
+.as-root .as-locked-note {
+  color: #ff9a90;
+  font-weight: 600;
+}
+
+.as-root.as-m-off .as-body {
+  animation: none;
+}
+
+/* --------------------------------------------------------------------------
+   Bottom Dock & Deck
+   -------------------------------------------------------------------------- */
+.as-root .as-dock {
+  grid-area: dock;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 6px 0 max(14px, env(safe-area-inset-bottom, 0px));
+}
+
+.as-root .as-deck {
+  display: flex;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: min(1100px, 100%);
+  padding: 2px 4px;
+}
+
+.as-root .as-grp {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-right: 10px;
+  border-right: 1px solid var(--as-line);
+}
+
+.as-root .as-grp:last-child {
+  border: 0;
+}
+
+.as-root .as-grp > span {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--as-mut);
+  margin-right: 2px;
+}
+
+.as-root .as-chip {
+  white-space: nowrap;
+  border: 1px solid var(--as-line);
+  background: var(--as-card);
+  border-radius: 99px;
+  padding: 6px 14px;
+  font-size: 13.5px;
+  color: var(--as-ink);
+  transition: transform 0.15s, border-color 0.2s, background 0.2s;
+}
+
+.as-root .as-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--as-mood);
+}
+
+.as-root .as-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.as-root .as-demo-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: rgba(255, 107, 94, 0.15);
+  border: 1px solid var(--as-block);
+  font-size: 12.5px;
+}
+
+.as-root .as-demo-confirm .as-btn-danger {
+  background: var(--as-block);
+  color: #0b111e;
+  border: 0;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-weight: 600;
+}
+
+.as-root .as-demo-confirm .as-btn-cancel {
+  background: transparent;
+  color: var(--as-mut);
+  border: 1px solid var(--as-line);
+  border-radius: 99px;
+  padding: 3px 10px;
+}
+
+.as-root .as-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(760px, 100%);
+}
+
+.as-root .as-mic {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--as-mood) 80%, #fff), var(--as-mood));
+  color: #04131a;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--as-mood) 50%, transparent);
+  transition: transform 0.15s;
+  padding: 0;
+}
+
+.as-root .as-mic svg {
+  width: 26px;
+  height: 26px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.as-root .as-mic:hover {
+  transform: scale(1.06);
+}
+
+.as-root .as-mic.as-live {
+  animation: as-halo 1.3s infinite;
+}
+
+@keyframes as-halo {
+  to { box-shadow: 0 0 0 18px transparent; }
+}
+
+.as-root .as-wave {
+  display: none;
+  gap: 3px;
+  align-items: center;
+  height: 26px;
+}
+
+.as-root .as-mic.as-live .as-wave { display: flex; }
+.as-root .as-mic.as-live svg { display: none; }
+
+.as-root .as-wave i {
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: #04131a;
+  animation: as-w 0.6s ease-in-out infinite alternate;
+}
+
+.as-root .as-wave i:nth-child(2) { animation-delay: 0.1s; }
+.as-root .as-wave i:nth-child(3) { animation-delay: 0.2s; }
+.as-root .as-wave i:nth-child(4) { animation-delay: 0.3s; }
+.as-root .as-wave i:nth-child(5) { animation-delay: 0.15s; }
+
+@keyframes as-w {
+  to { height: 24px; }
+}
+
+.as-root .as-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 50px;
+  border-radius: 99px;
+  border: 1px solid var(--as-line);
+  background: var(--as-card);
+  padding: 0 6px 0 18px;
+  backdrop-filter: blur(10px);
+}
+
+.as-root .as-field:focus-within {
+  border-color: var(--as-mood);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--as-mood) 22%, transparent);
+}
+
+.as-root .as-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--as-ink);
+}
+
+.as-root .as-field input::placeholder {
+  color: #6f84a8;
+}
+
+.as-root .as-send {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--as-mood);
+  color: #04131a;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: opacity 0.15s;
+}
+
+.as-root .as-send:hover {
+  opacity: 0.9;
+}
+
+.as-root .as-send svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.as-root .as-lang {
+  display: flex;
+  border: 1px solid var(--as-line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.as-root .as-lang button {
+  border: 0;
+  background: none;
+  padding: 8px 14px;
+  min-width: 46px;
+  font-size: 13px;
+  color: var(--as-mut);
+  transition: background 0.15s, color 0.15s;
+}
+
+.as-root .as-lang button[aria-pressed=true] {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--as-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Mobile Single-Column Mode (<1100px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .as-root {
+    grid-template-columns: 1fr;
+    grid-template-rows: 52px minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "top" "center" "left" "mini" "dock";
+    padding: 0 14px;
+    gap: 0;
+  }
+
+  .as-root .as-right,
+  .as-root .as-hcard {
+    display: none;
+  }
+
+  .as-root .as-left {
+    display: grid;
+    max-height: 32dvh;
+    padding: 0;
+  }
+
+  .as-root #aura-stage-apcard {
+    display: none;
+  }
+
+  .as-root #aura-stage-apcard.as-on {
+    display: block;
+  }
+
+  .as-root .as-mini {
+    grid-area: mini;
+    display: flex !important;
+  }
+
+  .as-root .as-ringbox {
+    width: min(330px, 80%, 40dvh);
+  }
+
+  .as-root .as-say {
+    min-height: 92px;
+  }
+
+  .as-root .as-said {
+    font-size: 20px;
+  }
+
+  .as-root .as-gl {
+    font-size: 0;
+  }
+
+  .as-root .as-lang {
+    display: none;
+  }
+
+  .as-root .as-row {
+    gap: 8px;
+  }
+
+  .as-root .as-mic {
+    width: 54px;
+    height: 54px;
+  }
+
+  .as-root .as-deck {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .as-root .as-deck::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Mini Journey Strip on Phones
+   -------------------------------------------------------------------------- */
+.as-root .as-mini {
+  display: none;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px;
+  scrollbar-width: none;
+  justify-content: center;
+}
+
+.as-root .as-mini .as-mj {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex: none;
+  border: 1px solid var(--as-line);
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: var(--as-card);
+}
+
+.as-root .as-mini .as-mj i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--as-dim);
+  display: block;
+}
+
+.as-root .as-mini .as-mj i[data-s=pass] { background: var(--as-pass); }
+.as-root .as-mini .as-mj i[data-s=active] { background: var(--as-wait); }
+.as-root .as-mini .as-mj i[data-s=stop] { background: var(--as-block); }
+
+/* --------------------------------------------------------------------------
+   History Drawer (Accessible via History Icon Button)
+   -------------------------------------------------------------------------- */
+.as-root .as-history-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  max-width: 100%;
+  background: #0b1424;
+  border-left: 1px solid var(--as-line);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  animation: as-drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.as-root .as-history-drawer[hidden] {
+  display: none !important;
+}
+
+@keyframes as-drawer-in {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(0); }
+}
+
+.as-root .as-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--as-line);
+}
+
+.as-root .as-drawer-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--as-ink);
+}
+
+.as-root .as-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.as-root .as-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.as-root .as-msg {
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  max-width: 85%;
+  word-break: break-word;
+}
+
+.as-root .as-msg-user {
+  align-self: flex-end;
+  background: var(--as-mood);
+  color: #04131a;
+  border-bottom-right-radius: 2px;
+}
+
+.as-root .as-msg-assistant {
+  align-self: flex-start;
+  background: var(--as-card);
+  border: 1px solid var(--as-line);
+  color: var(--as-ink);
+  border-bottom-left-radius: 2px;
+}
+
+.as-root .as-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 35;
+}
+
+.as-root .as-drawer-backdrop[hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   prefers-reduced-motion Overrides
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .as-root,
+  .as-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
