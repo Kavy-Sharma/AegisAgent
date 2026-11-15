@@ -72,6 +72,7 @@
   position: absolute;
   inset: -20%;
   pointer-events: none;
+  z-index: 0;
 }
 
 .as-root .as-aurora {
@@ -104,12 +105,14 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 0;
 }
 
 .as-root .as-vig {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 0;
   box-shadow: inset 0 0 160px 20px rgba(255, 107, 94, 0);
   transition: box-shadow 0.5s;
 }
@@ -127,7 +130,8 @@
   align-items: center;
   justify-content: space-between;
   position: relative;
-  z-index: 2;
+  z-index: 25;
+  pointer-events: auto;
 }
 
 .as-root .as-brand {
@@ -221,7 +225,8 @@
    -------------------------------------------------------------------------- */
 .as-root .as-col {
   position: relative;
-  z-index: 1;
+  z-index: 10;
+  pointer-events: auto;
   display: grid;
   gap: 14px;
   align-content: start;
@@ -478,7 +483,8 @@
 .as-root .as-center {
   grid-area: center;
   position: relative;
-  z-index: 1;
+  z-index: 5;
+  pointer-events: auto;
   display: grid;
   grid-template-rows: auto auto auto 1fr;
   justify-items: center;
@@ -775,7 +781,8 @@
 .as-root .as-dock {
   grid-area: dock;
   position: relative;
-  z-index: 2;
+  z-index: 20;
+  pointer-events: auto;
   display: grid;
   gap: 10px;
   justify-items: center;
@@ -1063,7 +1070,15 @@
   }
 
   .as-root .as-lang {
-    display: none;
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+  }
+
+  .as-root .as-lang button {
+    padding: 4px 8px;
+    font-size: 11px;
+    min-width: 28px;
   }
 
   .as-root .as-row {

@@ -117,9 +117,120 @@
   var cx = null;
   var W = 0;
   var H = 0;
+  var globalListenersBound = false;
+  var sessionExchanges = [];
+
+  function getCsrfToken() {
+    if (typeof api !== "undefined" && api.getCsrfToken) return api.getCsrfToken();
+    if (typeof document !== "undefined") {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.getAttribute("content") : "";
+    }
+    return "";
+  }
+
+  function apiPost(url, body) {
+    if (typeof api !== "undefined" && api.post) {
+      return api.post(url, body);
+    }
+    if (typeof fetch === "undefined") {
+      return Promise.reject(new Error("fetch unavailable"));
+    }
+    var headers = {
+      "Content-Type": "application/json",
+      "Accept": "application/json"
+    };
+    var token = getCsrfToken();
+    if (token) headers["X-CSRF-Token"] = token;
+    return fetch(url, {
+      method: "POST",
+      headers: headers,
+      credentials: "same-origin",
+      body: JSON.stringify(body || {})
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (err) {
+          var e = new Error((err && err.error) || "Request failed (" + res.status + ")");
+          e.status = res.status;
+          return Promise.reject(e);
+        });
+      }
+      return res.json();
+    });
+  }
+
+  function apiGet(url) {
+    if (typeof api !== "undefined" && api.get) {
+      return api.get(url);
+    }
+    if (typeof fetch === "undefined") {
+      return Promise.reject(new Error("fetch unavailable"));
+    }
+    var headers = { "Accept": "application/json" };
+    return fetch(url, {
+      method: "GET",
+      headers: headers,
+      credentials: "same-origin"
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (err) {
+          var e = new Error((err && err.error) || "Request failed (" + res.status + ")");
+          e.status = res.status;
+          return Promise.reject(e);
+        });
+      }
+      return res.json();
+    });
+  }
+
+  function getStageRoot() {
+    if (isOverlayOpen && typeof document !== "undefined") {
+      var ov = document.getElementById("aura-stage-overlay");
+      if (ov && !ov.hidden) {
+        var stageInOv = ov.querySelector(".as-root");
+        if (stageInOv) return stageInOv;
+      }
+    }
+    return typeof document !== "undefined" ? document.getElementById("aura-stage") : null;
+  }
 
   function $(id) {
+    if (!id || typeof document === "undefined") return null;
+    var root = getStageRoot();
+    if (root) {
+      if (root.id === id) return root;
+      var found = root.querySelector("#" + id);
+      if (found) return found;
+    }
     return document.getElementById(id);
+  }
+
+  function recordExchange(role, text) {
+    if (!text || typeof text !== "string") return;
+    var trimmed = text.trim();
+    if (!trimmed) return;
+    sessionExchanges.push({ role: role, text: trimmed });
+    if (sessionExchanges.length > 20) {
+      sessionExchanges.shift();
+    }
+    renderHistoryDrawer();
+  }
+
+  function renderHistoryDrawer() {
+    var log = $("aura-stage-chat-log") || $("aura-chat-log");
+    if (!log) return;
+    while (log.firstChild) log.removeChild(log.firstChild);
+    if (sessionExchanges.length === 0) {
+      var emptyMsg = el("div", "as-muted", "No messages in this session yet.");
+      log.appendChild(emptyMsg);
+      return;
+    }
+    sessionExchanges.forEach(function (item) {
+      var msg = el("div", "as-msg as-msg-" + (item.role === "user" ? "user" : "assistant"));
+      msg.textContent = item.text;
+      log.appendChild(msg);
+    });
+    log.scrollTop = log.scrollHeight;
   }
 
   function el(tag, cls, text) {
@@ -199,10 +310,6 @@
     }
   }
 
-  function getStageRoot() {
-    return $("aura-stage");
-  }
-
   function getRing() {
     return $("aura-stage-ring") || $("aura-mascot");
   }
@@ -261,9 +368,7 @@
   }
 
   function fetchHardwareState() {
-    if (typeof fetch === "undefined") return;
-    fetch("/api/hardware/status")
-      .then(function (res) { return res.json(); })
+    apiGet("/api/hardware/status")
       .then(function (data) {
         if (!data) return;
         var hn = $("aura-stage-hn");
@@ -460,6 +565,7 @@
     if (you !== undefined) {
       var youEl = $("aura-stage-you") || $("aura-subtitle-user");
       if (youEl) youEl.textContent = you;
+      recordExchange("user", you);
     }
 
     e.textContent = "";
@@ -477,6 +583,7 @@
       } else {
         e.classList.remove("as-cur");
         if (stage) stage.classList.remove("as-speaking");
+        recordExchange("assistant", text);
         speakText(text);
       }
     }
@@ -569,12 +676,12 @@
     var reqId = x.request_id || x.req_id || x.reqId;
     var reqHash = x.request_hash || x.reqHash || "";
 
-    if (typeof fetch !== "undefined" && reqId) {
-      fetch("/api/approvals/decide", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id: reqId, request_hash: reqHash, approved: approved })
-      }).catch(function () {});
+    if (reqId) {
+      if (typeof api !== "undefined" && api.decideApproval) {
+        api.decideApproval(reqId, reqHash, approved).catch(function () {});
+      } else {
+        apiPost("/api/approvals/decide", { request_id: reqId, request_hash: reqHash, approved: approved }).catch(function () {});
+      }
     }
 
     S.pending.splice(idx, 1);
@@ -642,11 +749,10 @@
   }
 
   function releaseAccount() {
-    if (typeof fetch !== "undefined") {
-      fetch("/api/console/release_quarantine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      }).catch(function () {});
+    if (typeof api !== "undefined" && api.releaseQuarantine) {
+      api.releaseQuarantine().catch(function () {});
+    } else {
+      apiPost("/api/console/release_quarantine", {}).catch(function () {});
     }
     S.locked = false;
     S.strikes = 0;
@@ -839,6 +945,7 @@
       return;
     }
 
+    recordExchange("user", prompt);
     appendChatHistory("user", prompt);
     resetGates();
     note(null);
@@ -868,17 +975,7 @@
       return explainLimits();
     }
 
-    if (typeof fetch === "undefined") {
-      isAgentPolling = false;
-      return;
-    }
-
-    fetch("/api/console/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: prompt })
-    })
-      .then(function (res) { return res.json(); })
+    apiPost("/api/console/send", { text: prompt })
       .then(function (data) {
         if (!data || !data.request_id) {
           isAgentPolling = false;
@@ -908,8 +1005,7 @@
         return;
       }
 
-      fetch("/api/console/poll/" + encodeURIComponent(reqId))
-        .then(function (res) { return res.json(); })
+      apiGet("/api/console/poll/" + encodeURIComponent(reqId))
         .then(function (data) {
           if (!data) return;
 
@@ -935,10 +1031,12 @@
             return;
           }
 
-          if (data.status === "complete") {
+          if (data.final || data.status === "complete" || data.status === "completed") {
             clearInterval(timer);
             isAgentPolling = false;
-            handleResultComplete(data, reqId);
+            var finalData = data.final || data;
+            if (!finalData.steps && data.steps) finalData.steps = data.steps;
+            handleResultComplete(finalData, reqId);
           }
         })
         .catch(function () {
@@ -1285,6 +1383,7 @@
      History Drawer & Overlays
      -------------------------------------------------------------------------- */
   function openHistoryDrawer() {
+    renderHistoryDrawer();
     var drawer = $("aura-stage-history-drawer") || $("aura-history-drawer");
     var backdrop = $("aura-stage-drawer-backdrop") || $("aura-history-backdrop");
     if (drawer) drawer.hidden = false;
@@ -1302,7 +1401,7 @@
     if (backdrop) backdrop.hidden = true;
     isHistoryDrawerOpen = false;
 
-    var historyBtn = $("aura-stage-history-btn") || $("aura-top-history");
+    var historyBtn = $("aura-stage-history-btn") || $("aura-top-history") || $("aura-dock-history");
     if (historyBtn && historyBtn.focus) historyBtn.focus();
   }
 
@@ -1339,8 +1438,10 @@
     // Trap background elements
     trappedElements = [];
     if (typeof document !== "undefined" && document.querySelectorAll) {
-      var bgEls = document.querySelectorAll("header.topbar, main.wrap, footer");
+      var bgEls = document.querySelectorAll("header.topbar, main.wrap, footer:not(.as-dock)");
       bgEls.forEach(function (node) {
+        if (node.id === "aura-stage-dock" || (node.closest && (node.closest("#aura-stage-overlay") || node.closest("#aura-stage")))) return;
+        if (node.contains && (node.contains(overlay) || (overlay && overlay.contains(node)))) return;
         node.setAttribute("aria-hidden", "true");
         if (typeof node.inert !== "undefined") node.inert = true;
         trappedElements.push(node);
@@ -1383,8 +1484,13 @@
     var expandBtn = $("aura-expand");
     if (expandBtn) expandBtn.focus();
 
-    if (closeAll && window.AuraBuddy && window.AuraBuddy.closePanel) {
-      window.AuraBuddy.closePanel();
+    if (closeAll && typeof window !== "undefined") {
+      if (window.AuraHelper && window.AuraHelper.closePanel) {
+        window.AuraHelper.closePanel();
+      }
+      if (window.AuraBuddy && window.AuraBuddy.closePanel) {
+        window.AuraBuddy.closePanel();
+      }
     }
   }
 
@@ -1478,41 +1584,49 @@
       });
     }
 
-    window.addEventListener("resize", sizeFx);
-    window.addEventListener("mousemove", look);
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) stopFxLoop();
-      else startFxLoop();
-    });
+    if (!globalListenersBound) {
+      globalListenersBound = true;
+      if (typeof window !== "undefined") {
+        window.addEventListener("resize", sizeFx);
+        window.addEventListener("mousemove", look);
+      }
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) stopFxLoop();
+          else startFxLoop();
+        });
+        document.addEventListener("keydown", handleGlobalKeyDown);
+      }
+    }
+  }
 
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") {
-        var drawer = $("aura-stage-history-drawer") || $("aura-history-drawer");
-        if (drawer && !drawer.hidden) {
-          closeHistoryDrawer();
-          if (e.preventDefault) e.preventDefault();
-          return;
-        }
-        var pop = $("aura-more-popover");
-        if (pop && !pop.hidden) {
-          toggleMorePopover(false);
-          if (e.preventDefault) e.preventDefault();
-          return;
-        }
-        var overlay = $("aura-stage-overlay");
-        if (overlay && !overlay.hidden) {
-          minimizeOverlay(false);
-          if (e.preventDefault) e.preventDefault();
-          return;
-        }
+  function handleGlobalKeyDown(e) {
+    if (e.key === "Escape") {
+      var drawer = $("aura-stage-history-drawer") || $("aura-history-drawer");
+      if (isHistoryDrawerOpen || (drawer && !drawer.hidden)) {
+        closeHistoryDrawer();
+        if (e.preventDefault) e.preventDefault();
+        return;
       }
-      if (e.key === "m" || e.key === "M") {
-        var activeTag = (document.activeElement && document.activeElement.tagName) || "";
-        var isStageInput = document.activeElement === $("aura-stage-inp") || document.activeElement === $("aura-stage-input");
-        if (isStageInput || activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
-        toggleMic();
+      var pop = $("aura-more-popover");
+      if (pop && !pop.hidden) {
+        toggleMorePopover(false);
+        if (e.preventDefault) e.preventDefault();
+        return;
       }
-    });
+      var overlay = document.getElementById("aura-stage-overlay");
+      if (overlay && !overlay.hidden) {
+        minimizeOverlay(false);
+        if (e.preventDefault) e.preventDefault();
+        return;
+      }
+    }
+    if (e.key === "m" || e.key === "M") {
+      var activeTag = (document.activeElement && document.activeElement.tagName) || "";
+      var isStageInput = document.activeElement === $("aura-stage-inp") || document.activeElement === $("aura-stage-input");
+      if (isStageInput || activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+      toggleMic();
+    }
   }
 
   function setLanguage(lang) {

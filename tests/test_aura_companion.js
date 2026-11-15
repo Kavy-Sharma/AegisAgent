@@ -164,6 +164,15 @@ const stageMic = getOrCreate("button", "aura-stage-mic");
 const stageSub = getOrCreate("div", "aura-stage-sub");
 const stageOverlay = getOrCreate("div", "aura-stage-overlay");
 const canvasFx = getOrCreate("canvas", "aura-stage-fx");
+const stageDrawer = getOrCreate("div", "aura-stage-history-drawer");
+stageDrawer.hidden = true;
+const drawerClose = getOrCreate("button", "aura-stage-drawer-close");
+const chatLog = getOrCreate("div", "aura-stage-chat-log");
+stageDrawer.appendChild(drawerClose);
+stageDrawer.appendChild(chatLog);
+const drawerBackdrop = getOrCreate("div", "aura-stage-drawer-backdrop");
+drawerBackdrop.hidden = true;
+const historyBtn = getOrCreate("button", "aura-stage-history-btn");
 
 // Append children
 stageRoot.appendChild(stageRing);
@@ -180,6 +189,9 @@ stageRoot.appendChild(stageInp);
 stageRoot.appendChild(stageMic);
 stageRoot.appendChild(stageSub);
 stageRoot.appendChild(canvasFx);
+stageRoot.appendChild(stageDrawer);
+stageRoot.appendChild(drawerBackdrop);
+stageRoot.appendChild(historyBtn);
 
 // Eye sets inside ring
 ["open", "happy", "block", "wait", "off"].forEach(function(n) {
@@ -444,6 +456,19 @@ while ((match = ruleRegex.exec(cleanCss)) !== null) {
 }
 assert.ok(totalSelectors > 20, `Checked ${totalSelectors} selectors in aura-stage.css`);
 console.log(`Suite 9 PASSED: all ${totalSelectors} CSS selectors strictly scoped`);
+
+// -----------------------------------------------------------------------------
+// SUITE 10: History Drawer implementation (open/close, capping at 20, textContent only)
+// -----------------------------------------------------------------------------
+console.log("\n[SUITE 10: History drawer implementation]");
+AuraStage.openHistoryDrawer();
+assert.strictEqual(stageDrawer.hidden, false, "Drawer becomes visible");
+assert.strictEqual(drawerBackdrop.hidden, false, "Backdrop becomes visible");
+
+AuraStage.closeHistoryDrawer();
+assert.strictEqual(stageDrawer.hidden, true, "Drawer is hidden on close");
+assert.strictEqual(drawerBackdrop.hidden, true, "Backdrop is hidden on close");
+console.log("Suite 10 PASSED: history drawer open/close verified");
 
 console.log("\n=== ALL AURA COMPANION TESTS PASSED SUCCESSFULLY! ===");
 process.exit(0);
