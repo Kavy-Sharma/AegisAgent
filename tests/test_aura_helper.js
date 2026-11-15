@@ -148,7 +148,9 @@ pod.className = "as-pod";
 pod.hidden = true;
 const podPillText = reg("aura-pod-pill-text", "span");
 const podThemeBtn = reg("aura-pod-theme", "button");
-const podExpandBtn = reg("aura-pod-expand", "button");
+const podExpandBtn = reg("aura-pod-expand", "a");
+podExpandBtn.setAttribute("href", "/voice");
+podExpandBtn.setAttribute("aria-label", "Open full Aura");
 const podCloseBtn = reg("aura-pod-close", "button");
 const podFace = reg("aura-pod-face", "svg");
 podFace.className = "as-aura as-face as-dotface";
@@ -197,10 +199,6 @@ pod.appendChild(podAppr);
 pod.appendChild(podChips);
 pod.appendChild(podForm);
 
-const overlay = reg("aura-stage-overlay", "div");
-overlay.className = "aura-stage-overlay as-root-overlay";
-overlay.hidden = true;
-
 global.document = {
   documentElement: docEl,
   body: body,
@@ -239,25 +237,13 @@ console.log("\n[TEST 1: Launcher & Pod Mode Toggling]");
 AuraCore.setMode("launch");
 assert.strictEqual(launcher.hidden, false, "Launcher visible in launch mode");
 assert.strictEqual(pod.hidden, true, "Pod hidden in launch mode");
-assert.strictEqual(overlay.hidden, true, "Overlay hidden in launch mode");
+assert.strictEqual(document.getElementById("aura-stage-overlay"), null, "Overlay does not exist");
 
 // Open pod
 AuraCore.setMode("pod");
 assert.strictEqual(launcher.hidden, true, "Launcher hidden in pod mode");
 assert.strictEqual(pod.hidden, false, "Pod visible in pod mode");
-assert.strictEqual(overlay.hidden, true, "Overlay hidden in pod mode");
-
-// Expand to stage overlay
-AuraCore.setMode("stage");
-assert.strictEqual(launcher.hidden, true, "Launcher hidden in stage overlay mode");
-assert.strictEqual(pod.hidden, true, "Pod hidden in stage overlay mode");
-assert.strictEqual(overlay.hidden, false, "Overlay visible in stage overlay mode");
-
-// Minimize back to pod
-AuraCore.setMode("pod");
-assert.strictEqual(launcher.hidden, true, "Launcher hidden");
-assert.strictEqual(pod.hidden, false, "Pod visible");
-assert.strictEqual(overlay.hidden, true, "Overlay hidden");
+assert.strictEqual(podExpandBtn.getAttribute("href"), "/voice", "Pod expand link targets /voice");
 
 // Close back to launcher
 AuraCore.setMode("launch");

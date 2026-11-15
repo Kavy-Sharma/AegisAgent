@@ -72,10 +72,6 @@
     return (root || document).querySelector(sel);
   }
 
-  function queryAll(sel, root) {
-    return [].slice.call((root || document).querySelectorAll(sel));
-  }
-
   function cacheDom() {
     dom.stage = $("aura-stage");
     dom.pillText = $("aura-stage-pill-text");
@@ -85,9 +81,7 @@
     dom.privacyClose = $("aura-stage-privacy-close");
     dom.spkBtn = $("aura-stage-spk");
     dom.historyBtn = $("aura-stage-history-btn");
-    dom.minimizeBtn = $("aura-stage-minimize");
-    dom.closeBtn = $("aura-stage-close");
-    dom.backLink = $("aura-stage-back-link");
+    dom.backBtn = $("aura-back");
     dom.home = $("aura-stage-home");
     dom.apCard = $("aura-stage-apcard");
     dom.appr = $("aura-stage-appr");
@@ -104,6 +98,7 @@
     dom.mini = $("aura-stage-mini");
     dom.deck = $("aura-stage-deck");
     dom.mic = $("aura-stage-mic");
+    dom.typeBtn = $("aura-stage-type-btn");
     dom.form = $("aura-stage-form");
     dom.inp = $("aura-stage-inp");
     dom.send = $("aura-stage-send");
@@ -309,6 +304,13 @@
   /* --------------------------------------------------------------------------
      Approvals Rendering
      -------------------------------------------------------------------------- */
+  function formatPlainArgs(args) {
+    if (!args || typeof args !== "object") return "Action requires administrator review";
+    var keys = Object.keys(args);
+    if (!keys.length) return "Requires administrator decision";
+    return keys.map(function (k) { return k + ": " + args[k]; }).join(", ");
+  }
+
   function renderApprovals(state) {
     if (!dom.appr || !dom.apCard) return;
     dom.appr.textContent = "";
@@ -332,13 +334,18 @@
       row.className = "as-r";
 
       var title = document.createElement("b");
-      title.textContent = item.tool_name || "Privileged action";
+      title.textContent = item.tool_name || item.tool || "Privileged action";
 
+      var remSecs = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
       var time = document.createElement("em");
-      time.textContent = (item.timeout_seconds || 60) + " s";
+      time.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
 
       row.appendChild(title);
       row.appendChild(time);
+
+      var argsEl = document.createElement("div");
+      argsEl.className = "as-args";
+      argsEl.textContent = formatPlainArgs(item.args);
 
       var bar = document.createElement("div");
       bar.className = "as-bar";
@@ -346,6 +353,7 @@
       bar.appendChild(barInner);
 
       card.appendChild(row);
+      card.appendChild(argsEl);
       card.appendChild(bar);
 
       if (state.role === "admin") {
@@ -356,6 +364,7 @@
         approveBtn.type = "button";
         approveBtn.className = "as-btn as-go";
         approveBtn.textContent = "Approve";
+        approveBtn.disabled = remSecs <= 0;
         approveBtn.addEventListener("click", function () {
           AuraCore.decideApproval(item.request_id, item.request_hash, true);
         });
@@ -364,6 +373,7 @@
         denyBtn.type = "button";
         denyBtn.className = "as-btn";
         denyBtn.textContent = "Deny";
+        denyBtn.disabled = remSecs <= 0;
         denyBtn.addEventListener("click", function () {
           AuraCore.decideApproval(item.request_id, item.request_hash, false);
         });
@@ -630,6 +640,23 @@
   }
 
   /* --------------------------------------------------------------------------
+     Typing Pill Slide Controls
+     -------------------------------------------------------------------------- */
+  function openTypeField() {
+    if (!dom.form) return;
+    dom.form.hidden = false;
+    dom.form.classList.remove("is-hidden");
+    if (dom.inp) dom.inp.focus();
+  }
+
+  function closeTypeField() {
+    if (!dom.form) return;
+    dom.form.hidden = true;
+    dom.form.classList.add("is-hidden");
+    if (dom.typeBtn) dom.typeBtn.focus();
+  }
+
+  /* --------------------------------------------------------------------------
      Master Render Function (Pure Subscribed Renderer)
      -------------------------------------------------------------------------- */
   function render(state) {
@@ -646,9 +673,9 @@
     });
     dom.stage.classList.add("as-m-" + state.mood);
 
-    // 2. Pill Text
+    // 2. Pill Text (Health only!)
     if (dom.pillText) {
-      dom.pillText.textContent = state.status || "Model ready";
+      dom.pillText.textContent = state.health || "Model ready";
     }
 
     // 3. Status Line
@@ -669,12 +696,18 @@
     renderFace(state.mood);
     renderGates(state.gates);
 
-    // 7. Total Time & Verdict
+    // 7. Total Time & Verdict (Never empty verdict box!)
     if (dom.tot) {
       dom.tot.textContent = state.totalMs ? AuraCore.formatTime(state.totalMs) : "";
     }
     if (dom.vd) {
-      dom.vd.textContent = state.verdict || "";
+      if (state.verdict) {
+        dom.vd.textContent = state.verdict;
+        dom.vd.hidden = false;
+      } else {
+        dom.vd.textContent = "";
+        dom.vd.hidden = true;
+      }
     }
 
     // 8. Note & Strikes
@@ -713,6 +746,7 @@
     }
     if (dom.send) dom.send.disabled = Boolean(state.locked);
     if (dom.mic) dom.mic.disabled = Boolean(state.locked);
+    if (dom.typeBtn) dom.typeBtn.disabled = Boolean(state.locked);
   }
 
   /* --------------------------------------------------------------------------
@@ -727,6 +761,36 @@
         if (!val) return;
         dom.inp.value = "";
         AuraCore.send(val);
+      });
+    }
+
+    if (dom.typeBtn) {
+      dom.typeBtn.addEventListener("click", function () {
+        if (dom.form && !dom.form.hidden) {
+          closeTypeField();
+        } else {
+          openTypeField();
+        }
+      });
+    }
+
+    if (dom.inp) {
+      dom.inp.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          closeTypeField();
+        }
+      });
+    }
+
+    if (dom.backBtn) {
+      dom.backBtn.addEventListener("click", function () {
+        try {
+          if (document.referrer && new URL(document.referrer, location.href).origin === location.origin) {
+            window.location.href = document.referrer;
+            return;
+          }
+        } catch (e) {}
+        window.location.href = "/overview";
       });
     }
 
@@ -780,27 +844,54 @@
       });
     }
 
-    if (dom.minimizeBtn) {
-      dom.minimizeBtn.addEventListener("click", function () {
-        AuraCore.setMode("pod");
-      });
-    }
-
-    if (dom.closeBtn) {
-      dom.closeBtn.addEventListener("click", function () {
-        AuraCore.setMode("launch");
-      });
-    }
-
     if (dom.mic) {
       dom.mic.addEventListener("click", function () {
-        if (typeof AuraVoice !== "undefined" && AuraVoice.toggle) {
-          AuraVoice.toggle();
-        } else {
-          dom.mic.classList.add("as-live");
-          setTimeout(function () {
+        var SR = (typeof window !== "undefined") ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
+        if (!SR) {
+          openTypeField();
+          if (dom.note) {
+            dom.note.textContent = "Speech recognition not supported in this browser. Type below.";
+          }
+          return;
+        }
+
+        try {
+          var rec = new SR();
+          rec.continuous = false;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+          rec.lang = (AuraCore.getState().lang === "hi") ? "hi-IN" : "en-IN";
+
+          rec.onstart = function () {
+            dom.mic.classList.add("as-live");
+            if (dom.st) dom.st.textContent = "Listening...";
+          };
+          rec.onresult = function (ev) {
+            var transcript = "";
+            for (var i = 0; i < ev.results.length; i++) {
+              transcript += ev.results[i][0].transcript;
+            }
+            if (dom.you) dom.you.textContent = transcript;
+            if (ev.results[0] && ev.results[0].isFinal) {
+              dom.mic.classList.remove("as-live");
+              AuraCore.send(transcript);
+            }
+          };
+          rec.onerror = function (ev) {
             dom.mic.classList.remove("as-live");
-          }, 3000);
+            if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+              openTypeField();
+              if (dom.note) {
+                dom.note.textContent = "Microphone permission denied. Type below.";
+              }
+            }
+          };
+          rec.onend = function () {
+            dom.mic.classList.remove("as-live");
+          };
+          rec.start();
+        } catch (err) {
+          openTypeField();
         }
       });
     }
@@ -841,6 +932,13 @@
       buildHome();
       wireEvents();
       initParticles();
+
+      // Check SpeechRecognition support on startup
+      var SR = (typeof window !== "undefined") ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
+      if (!SR) {
+        openTypeField();
+      }
+
       var core = getCore();
       if (core && core.subscribe) {
         core.subscribe(render);
@@ -860,6 +958,8 @@
     render: render,
     buildJourney: buildJourney,
     buildHome: buildHome,
+    openTypeField: openTypeField,
+    closeTypeField: closeTypeField,
     openHistoryDrawer: openHistoryDrawer,
     closeHistoryDrawer: closeHistoryDrawer,
     init: init

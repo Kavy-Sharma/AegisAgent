@@ -47,35 +47,35 @@
 :root[data-theme="light"] .as-root,
 :root[data-theme="light"] .as-pod,
 :root[data-theme="light"] .as-launch {
-  --as-bg: #e9eff8;
-  --as-ink: #13223d;
-  --as-mut: #51637f;
+  --as-bg: linear-gradient(180deg, #eef3fb 0%, #dde7f5 100%);
+  --as-ink: #0e192c;
+  --as-mut: #4a5b78;
   --as-line: rgba(19, 34, 61, 0.14);
   --as-line2: rgba(19, 34, 61, 0.26);
-  --as-card: rgba(255, 255, 255, 0.72);
-  --as-card2: rgba(255, 255, 255, 0.96);
+  --as-card: rgba(255, 255, 255, 0.86);
+  --as-card2: #ffffff;
   --as-soft: rgba(19, 34, 61, 0.06);
   --as-soft2: rgba(19, 34, 61, 0.035);
-  --as-track: #d3deee;
-  --as-dim: #c2cee2;
-  --as-glab: #5f7394;
+  --as-track: #b3c2dc;
+  --as-dim: #b3c2dc;
+  --as-glab: #3d5075;
   --as-glabp: #14803f;
   --as-glaba: #2a56b8;
   --as-glabs: #c23a2e;
-  --as-pass: #1f9d55;
-  --as-block: #d64538;
-  --as-wait: #3b6fd6;
-  --as-head: #d5e0f2;
-  --as-visor: #eef3fb;
-  --as-shadow: 0 18px 50px rgba(30, 60, 110, 0.2);
-  --as-aur: 16%;
-  --as-vigc: rgba(214, 69, 56, 0.22);
-  --as-apbg: rgba(59, 111, 214, 0.08);
-  --as-apline: #a9c0ec;
-  --as-site: #f6f9fe;
-  --as-onmood: #fff;
-  --as-onpass: #fff;
-  --as-sparkc: #1b3a8a;
+  --as-pass: #14803f;
+  --as-block: #c23a2e;
+  --as-wait: #2a56b8;
+  --as-head: #14223a;
+  --as-visor: #08111d;
+  --as-shadow: 0 8px 24px rgba(30, 60, 110, 0.10);
+  --as-aur: 14%;
+  --as-vigc: rgba(194, 58, 46, 0.18);
+  --as-apbg: rgba(42, 86, 184, 0.08);
+  --as-apline: #2a56b8;
+  --as-site: #eef3fb;
+  --as-onmood: #ffffff;
+  --as-onpass: #ffffff;
+  --as-sparkc: #2a56b8;
   --as-pa: 0.55;
 
   --as-mood: var(--as-mood-l);
@@ -85,7 +85,7 @@
 .as-root.as-m-idle, .as-pod.as-m-idle, .as-launch.as-m-idle {
   --as-eye: #5ee6d0;
   --as-mood-d: #5ee6d0;
-  --as-mood-l: #0d8c7b;
+  --as-mood-l: #096f61;
 }
 
 .as-root.as-m-think, .as-pod.as-m-think, .as-launch.as-m-think,
@@ -378,7 +378,9 @@
   display: grid;
   gap: 14px;
   align-content: start;
-  padding: 8px 0 14px;
+  align-self: flex-start;
+  padding: 8px 6px 14px;
+  max-height: calc(100dvh - 130px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--as-line) transparent;
@@ -659,16 +661,17 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: auto auto auto auto;
   justify-items: center;
   align-content: center;
   padding: 0 0 8px;
   min-height: 0;
-  gap: 6px;
+  gap: 8px;
 }
 
 .as-root .as-ringbox {
-  width: min(480px, 92%, 52dvh);
+  width: clamp(300px, 52dvh, 520px);
+  height: clamp(300px, 52dvh, 520px);
   animation: as-pop 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
 
@@ -1099,14 +1102,69 @@
   cursor: pointer;
 }
 
-.as-root .as-mic svg,
-.as-pod .as-mic svg {
+.as-root .as-mic.as-mic-64 {
+  width: 64px;
+  height: 64px;
+}
+
+.as-pod .as-mic {
+  width: 40px;
+  height: 40px;
+}
+
+.as-root .as-mic svg {
   width: 26px;
   height: 26px;
   stroke: currentColor;
   fill: none;
   stroke-width: 2;
   stroke-linecap: round;
+}
+
+.as-pod .as-mic svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.as-root .as-type-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: var(--as-card);
+  border: 1px solid var(--as-line);
+  color: var(--as-ink);
+  font-size: 14.5px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, background 0.2s;
+}
+
+.as-root .as-type-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+}
+
+.as-root .as-type-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--as-mood);
+}
+
+.as-root .as-type-btn.as-active {
+  background: var(--as-soft);
+  border-color: var(--as-mood);
+}
+
+.as-root .as-field.is-hidden {
+  display: none !important;
 }
 
 .as-root .as-mic:hover,
@@ -1554,38 +1612,27 @@
   stroke: none;
 }
 
-/* --------------------------------------------------------------------------
-   STAGE OVERLAY HOST (.as-root-overlay)
-   -------------------------------------------------------------------------- */
-.as-root-overlay {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 900;
-  background: var(--as-bg);
-  overflow: hidden;
-  transform-origin: bottom right;
-  animation: as-grow 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.as-root .as-drawer-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--as-line);
+  text-align: center;
 }
 
-.as-root-overlay[hidden] {
-  display: none !important;
+.as-root .as-drawer-footer .as-link {
+  color: var(--as-mood);
+  font-size: 13.5px;
+  font-weight: 560;
+  text-decoration: none;
 }
 
-@keyframes as-grow {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
+.as-root .as-drawer-footer .as-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-height: 819px) {
+  .as-root .as-card-about {
+    display: none !important;
   }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-body.aura-stage-open {
-  overflow: hidden;
 }
 
 /* --------------------------------------------------------------------------

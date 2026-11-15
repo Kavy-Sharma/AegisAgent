@@ -404,7 +404,7 @@ console.log("  Testing (c) Slow/Cold model 8s stall note...");
 const gNum = 3;
 const gName = AuraCore.GATE_NAMES[2];
 const expectedStall = "Still working at Gate " + gNum + " - " + gName;
-assert.strictEqual(expectedStall, "Still working at Gate 3 - Local model", "Stall note format correct");
+assert.strictEqual(expectedStall, "Still working at Gate 3 - Model", "Stall note format correct");
 
 // (d) Approval
 console.log("  Testing (d) Approval...");

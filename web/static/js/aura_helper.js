@@ -23,7 +23,6 @@
   };
 
   var dom = {};
-  var stageCloned = false;
 
   function $(id) {
     return document.getElementById(id);
@@ -58,8 +57,6 @@
     dom.podMic = $("aura-pod-mic");
     dom.podInp = $("aura-pod-inp");
     dom.podSend = $("aura-pod-send");
-    dom.overlay = $("aura-stage-overlay");
-    dom.template = $("aura-stage-template");
   }
 
   function isVoicePage() {
@@ -140,13 +137,29 @@
       row.className = "as-r";
 
       var title = document.createElement("b");
-      title.textContent = item.tool_name || "Privileged action";
+      title.textContent = (item.tool_name || item.tool || "Privileged action").replace(/_/g, " ");
 
+      var remSecs = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
       var time = document.createElement("em");
-      time.textContent = (item.timeout_seconds || 60) + " s";
+      time.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
 
       row.appendChild(title);
       row.appendChild(time);
+
+      var argsBox = document.createElement("div");
+      argsBox.className = "as-args mono";
+      var rawArgs = (item.args && typeof item.args === "object" && !Array.isArray(item.args)) ? item.args : {};
+      var argKeys = Object.keys(rawArgs);
+      if (argKeys.length) {
+        var parts = argKeys.map(function (k) {
+          var val = rawArgs[k];
+          var vStr = (val !== null && typeof val === "object") ? JSON.stringify(val) : String(val == null ? "" : val);
+          return k + ": " + vStr;
+        });
+        argsBox.textContent = parts.join(", ");
+      } else {
+        argsBox.textContent = "No parameters";
+      }
 
       var bar = document.createElement("div");
       bar.className = "as-bar";
@@ -154,6 +167,7 @@
       bar.appendChild(barInner);
 
       card.appendChild(row);
+      card.appendChild(argsBox);
       card.appendChild(bar);
 
       if (state.role === "admin") {
@@ -164,6 +178,7 @@
         approveBtn.type = "button";
         approveBtn.className = "as-btn as-go";
         approveBtn.textContent = "Approve";
+        if (remSecs <= 0) approveBtn.disabled = true;
         approveBtn.addEventListener("click", function () {
           AuraCore.decideApproval(item.request_id, item.request_hash, true);
         });
@@ -172,6 +187,7 @@
         denyBtn.type = "button";
         denyBtn.className = "as-btn";
         denyBtn.textContent = "Deny";
+        if (remSecs <= 0) denyBtn.disabled = true;
         denyBtn.addEventListener("click", function () {
           AuraCore.decideApproval(item.request_id, item.request_hash, false);
         });
@@ -182,37 +198,12 @@
       } else {
         var guestNotice = document.createElement("div");
         guestNotice.className = "as-muted";
-        guestNotice.textContent = "Only an admin can decide.";
+        guestNotice.textContent = "Waiting for an administrator to review this action...";
         card.appendChild(guestNotice);
       }
 
       dom.podAppr.appendChild(card);
     });
-  }
-
-  /* --------------------------------------------------------------------------
-     Overlay Stage Host (Grow / Shrink)
-     -------------------------------------------------------------------------- */
-  function syncOverlay(mode) {
-    if (isVoicePage() || !dom.overlay) return;
-
-    if (mode === "stage") {
-      if (!stageCloned && dom.template) {
-        var clone = dom.template.content ? dom.template.content.cloneNode(true) : dom.template.cloneNode(true);
-        dom.overlay.textContent = "";
-        dom.overlay.appendChild(clone);
-        stageCloned = true;
-
-        if (typeof AuraStage !== "undefined" && AuraStage.init) {
-          AuraStage.init();
-        }
-      }
-      dom.overlay.hidden = false;
-      document.body.classList.add("aura-stage-open");
-    } else {
-      dom.overlay.hidden = true;
-      document.body.classList.remove("aura-stage-open");
-    }
   }
 
   /* --------------------------------------------------------------------------
@@ -230,19 +221,13 @@
       return;
     }
 
-    // 1. Mode Visibility: Launcher vs Pod vs Overlay Stage
-    if (state.mode === "launch") {
-      dom.launcher.hidden = false;
-      dom.pod.hidden = true;
-      syncOverlay("launch");
-    } else if (state.mode === "pod") {
+    // 1. Mode Visibility: Launcher vs Pod
+    if (state.mode === "pod") {
       dom.launcher.hidden = true;
       dom.pod.hidden = false;
-      syncOverlay("pod");
-    } else if (state.mode === "stage") {
-      dom.launcher.hidden = true;
+    } else {
+      dom.launcher.hidden = false;
       dom.pod.hidden = true;
-      syncOverlay("stage");
     }
 
     // 2. Mood Classes (Always in sync)
@@ -355,11 +340,6 @@
       });
     }
 
-    if (dom.podExpandBtn) {
-      dom.podExpandBtn.addEventListener("click", function () {
-        AuraCore.setMode("stage");
-      });
-    }
 
     if (dom.podThemeBtn) {
       dom.podThemeBtn.addEventListener("click", function () {

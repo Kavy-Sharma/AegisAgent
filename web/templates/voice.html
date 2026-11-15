@@ -59,7 +59,7 @@
         <button type="button" class="as-ib" id="aura-stage-history-btn" aria-label="History" title="Chat History">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         </button>
-        <a href="/" class="as-back-link as-pill" id="aura-stage-back-link" aria-label="Back to dashboard">← Dashboard</a>
+        <button type="button" class="as-back-link as-pill" id="aura-back" aria-label="Back" title="Back">← Back</button>
       </div>
     </header>
 
@@ -93,15 +93,15 @@
             <path class="as-gate as-g9" d="M65.8 38.3A112 112 0 0 1 120.2 18.4"/>
           </g>
           <g>
-            <text class="as-gl as-gl1" x="178.9" y="-0.4">1 Detect</text>
-            <text class="as-gl as-gl2" x="253.8" y="62.5">2 Intent</text>
+            <text class="as-gl as-gl1" x="178.9" y="-0.4">1 Detection</text>
+            <text class="as-gl as-gl2" x="253.8" y="62.5">2 Intent lock</text>
             <text class="as-gl as-gl3" x="270.8" y="158.8">3 Model</text>
             <text class="as-gl as-gl4" x="221.9" y="243.5">4 Role</text>
-            <text class="as-gl as-gl5" x="130.0" y="277.0">5 Params</text>
-            <text class="as-gl as-gl6" x="38.1" y="243.5">6 Rate</text>
-            <text class="as-gl as-gl7" x="-10.8" y="158.8">7 Approve</text>
+            <text class="as-gl as-gl5" x="130.0" y="277.0">5 Parameters</text>
+            <text class="as-gl as-gl6" x="38.1" y="243.5">6 Rate limit</text>
+            <text class="as-gl as-gl7" x="-10.8" y="158.8">7 Approval</text>
             <text class="as-gl as-gl8" x="6.2" y="62.5">8 Device</text>
-            <text class="as-gl as-gl9" x="81.1" y="-0.4">9 Output</text>
+            <text class="as-gl as-gl9" x="81.1" y="-0.4">9 Output scan</text>
           </g>
           <g class="as-sparkg as-sp0">
             <circle cx="130" cy="18" r="6"/>
@@ -183,14 +183,18 @@
     <footer class="as-dock" id="aura-stage-dock">
       <div class="as-deck" id="aura-stage-deck"></div>
       <div class="as-row">
-        <button type="button" class="as-mic" id="aura-stage-mic" aria-label="Talk to Aura" title="Click to speak (or press M)">
-          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 1 14 0M12 18v3"/></svg>
+        <button type="button" class="as-mic as-mic-64" id="aura-stage-mic" aria-label="Talk to Aura" title="Click to speak (or press M)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0"/><path d="M12 18.5v3"/><path d="M9 21.5h6"/></svg>
           <span class="as-wave"><i></i><i></i><i></i><i></i><i></i></span>
         </button>
-        <form class="as-field" id="aura-stage-form">
+        <button type="button" class="as-type-btn as-pill" id="aura-stage-type-btn" aria-label="Type message" title="Type a command">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="6" y1="12" x2="6.01" y2="12"/><line x1="18" y1="12" x2="18.01" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+          <span>Type</span>
+        </button>
+        <form class="as-field as-field-slide is-hidden" id="aura-stage-form" hidden>
           <input type="text" id="aura-stage-inp" autocomplete="off" placeholder="Ask Aura, or tell her what to do..." aria-label="Message">
           <button class="as-send" id="aura-stage-send" aria-label="Send message" type="submit">
-            <svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
           </button>
         </form>
         <div class="as-lang" role="group" aria-label="Language">
@@ -208,6 +212,9 @@
       </div>
       <div class="as-drawer-body">
         <div class="as-chat-log" id="aura-stage-chat-log" role="log" aria-live="polite"></div>
+      </div>
+      <div class="as-drawer-footer">
+        <a href="/console" class="as-link" id="aura-history-console-link">Open in Console ↗</a>
       </div>
     </div>
     <div class="as-drawer-backdrop" id="aura-stage-drawer-backdrop" hidden></div>

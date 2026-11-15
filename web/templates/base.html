@@ -30,6 +30,7 @@
       <nav class="tabs" role="tablist" aria-label="Pages">
         <a class="tab" role="tab" href="/overview" aria-selected="{% if active_page == 'overview' %}true{% else %}false{% endif %}">Overview</a>
         <a class="tab" role="tab" href="/console" aria-selected="{% if active_page == 'console' %}true{% else %}false{% endif %}">Console</a>
+        <a class="tab" role="tab" href="/voice" aria-selected="{% if active_page == 'voice' %}true{% else %}false{% endif %}">Aura</a>
         <a class="tab" role="tab" href="/attack_lab" aria-selected="{% if active_page == 'attack_lab' %}true{% else %}false{% endif %}">Attack Lab</a>
         <a class="tab" role="tab" href="/approvals" aria-selected="{% if active_page == 'approvals' %}true{% else %}false{% endif %}">Approvals</a>
         <a class="tab" role="tab" href="/audit" aria-selected="{% if active_page == 'audit' %}true{% else %}false{% endif %}">Audit Log</a>
@@ -330,9 +331,9 @@
           <svg class="as-ico-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
           <svg class="as-ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         </button>
-        <button type="button" class="as-ib as-sm" id="aura-pod-expand" aria-label="Expand Aura">
-          <svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>
-        </button>
+        <a class="as-ib as-sm" id="aura-pod-expand" href="/voice" aria-label="Open full Aura" title="Open full Aura">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </a>
         <button type="button" class="as-ib as-sm" id="aura-pod-close" aria-label="Close">
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
@@ -421,8 +422,8 @@
 
     <!-- Input Row -->
     <form class="as-pfield" id="aura-pod-form">
-      <button type="button" class="as-mic" id="aura-pod-mic" aria-label="Talk to Aura">
-        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 1 14 0M12 18v3"/></svg>
+      <button type="button" class="as-mic" id="aura-pod-mic" aria-label="Talk to Aura" title="Click to speak">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0"/><path d="M12 18.5v3"/><path d="M9 21.5h6"/></svg>
         <span class="as-wave"><i></i><i></i><i></i><i></i><i></i></span>
       </button>
       <div class="as-field">
@@ -433,198 +434,6 @@
       </div>
     </form>
   </section>
-
-  <!-- Aura Companion Stage Template (Overlay Mode) -->
-  <template id="aura-stage-template">
-    <div class="as-root as-stage as-m-idle" id="aura-stage">
-      <div class="as-aurora"></div>
-      <canvas class="as-fx" id="aura-stage-fx"></canvas>
-      <div class="as-vig"></div>
-
-      <!-- Top Bar -->
-      <header class="as-top" id="aura-stage-topbar">
-        <div class="as-brand">
-          <span>Aura</span>
-          <span class="as-pill" id="aura-stage-status-pill">
-            <b class="as-dot-pass">●</b>
-            <span id="aura-stage-pill-text">Model ready</span>
-          </span>
-        </div>
-        <div class="as-tools">
-          <button type="button" class="as-ib as-theme" id="aura-stage-theme" aria-label="Switch theme" title="Switch theme">
-            <svg class="as-ico-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-            <svg class="as-ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-          </button>
-          <button type="button" class="as-ib" id="aura-stage-privacy-btn" aria-label="Privacy notice" title="Privacy notice">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          </button>
-          <div class="as-privacy-popover" id="aura-stage-privacy-popover" hidden role="dialog" aria-label="Privacy notice">
-            <div class="as-privacy-content">
-              <strong>Browser Speech Privacy Notice:</strong> Speech recognition and speech output run with your local browser vendor. The model and security gates run locally.
-            </div>
-            <button type="button" class="as-privacy-close" id="aura-stage-privacy-close" aria-label="Close privacy notice">✕</button>
-          </div>
-          <button type="button" class="as-ib" id="aura-stage-spk" aria-label="Voice replies" aria-pressed="true" title="Voice replies: ON">
-            <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>
-          </button>
-          <button type="button" class="as-ib" id="aura-stage-history-btn" aria-label="History" title="Chat History">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </button>
-          <button type="button" class="as-ib" id="aura-stage-minimize" aria-label="Minimize Aura" title="Minimize">
-            <svg viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-          </button>
-          <button type="button" class="as-ib" id="aura-stage-close" aria-label="Close Aura" title="Close">
-            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- Left Column -->
-      <aside class="as-col as-left">
-        <section class="as-card as-hcard">
-          <h3>Virtual home <span id="aura-stage-hn">live</span></h3>
-          <div class="as-homeg" id="aura-stage-home"></div>
-        </section>
-        <section class="as-card" id="aura-stage-apcard">
-          <h3>Waiting for approval</h3>
-          <div class="as-appr" id="aura-stage-appr">
-            <div class="as-muted">Nothing waiting. Risky actions appear here.</div>
-          </div>
-        </section>
-      </aside>
-
-      <!-- Center Zone -->
-      <main class="as-center" id="aura-stage-center">
-        <div class="as-ringbox" id="aura-stage-ringbox">
-          <svg class="as-aura" id="aura-stage-ring" viewBox="-45 -25 350 310" role="img" aria-label="Aura, the Aegis companion">
-            <g>
-              <path class="as-gate as-g1" d="M139.8 18.4A112 112 0 0 1 194.2 38.3"/>
-              <path class="as-gate as-g2" d="M209.2 50.8A112 112 0 0 1 238.2 101.0"/>
-              <path class="as-gate as-g3" d="M241.6 120.2A112 112 0 0 1 231.5 177.3"/>
-              <path class="as-gate as-g4" d="M221.7 194.2A112 112 0 0 1 177.3 231.5"/>
-              <path class="as-gate as-g5" d="M159.0 238.2A112 112 0 0 1 101.0 238.2"/>
-              <path class="as-gate as-g6" d="M82.7 231.5A112 112 0 0 1 38.3 194.2"/>
-              <path class="as-gate as-g7" d="M28.5 177.3A112 112 0 0 1 18.4 120.2"/>
-              <path class="as-gate as-g8" d="M21.8 101.0A112 112 0 0 1 50.8 50.8"/>
-              <path class="as-gate as-g9" d="M65.8 38.3A112 112 0 0 1 120.2 18.4"/>
-            </g>
-            <g>
-              <text class="as-gl as-gl1" x="178.9" y="-0.4">1 Detect</text>
-              <text class="as-gl as-gl2" x="253.8" y="62.5">2 Intent</text>
-              <text class="as-gl as-gl3" x="270.8" y="158.8">3 Model</text>
-              <text class="as-gl as-gl4" x="221.9" y="243.5">4 Role</text>
-              <text class="as-gl as-gl5" x="130.0" y="277.0">5 Params</text>
-              <text class="as-gl as-gl6" x="38.1" y="243.5">6 Rate</text>
-              <text class="as-gl as-gl7" x="-10.8" y="158.8">7 Approve</text>
-              <text class="as-gl as-gl8" x="6.2" y="62.5">8 Device</text>
-              <text class="as-gl as-gl9" x="81.1" y="-0.4">9 Output</text>
-            </g>
-            <g class="as-sparkg as-sp0">
-              <circle cx="130" cy="18" r="6"/>
-            </g>
-            <g class="as-body">
-              <line class="as-ant" x1="130" y1="98" x2="130" y2="82"/>
-              <circle class="as-bulb" cx="130" cy="76" r="6"/>
-              <rect class="as-head" x="74" y="98" width="112" height="94" rx="42"/>
-              <rect class="as-shine" x="86" y="104" width="88" height="14" rx="7"/>
-              <rect class="as-visor" x="87" y="112" width="86" height="52" rx="26"/>
-              <g class="as-look">
-                <g class="as-eyes">
-                  <g class="as-eset as-e-open as-show">
-                    <ellipse class="as-eye" cx="111" cy="138" rx="8" ry="11"/>
-                    <ellipse class="as-eye" cx="149" cy="138" rx="8" ry="11"/>
-                    <circle class="as-spk" cx="114" cy="134" r="2.6"/>
-                    <circle class="as-spk" cx="152" cy="134" r="2.6"/>
-                  </g>
-                  <g class="as-eset as-e-happy">
-                    <path class="as-eline" d="M101 142q10-16 20 0M139 142q10-16 20 0"/>
-                  </g>
-                  <g class="as-eset as-e-block">
-                    <path class="as-eline" d="M100 130l20 6M160 130l-20 6"/>
-                    <ellipse class="as-eye" cx="111" cy="142" rx="7" ry="5"/>
-                    <ellipse class="as-eye" cx="149" cy="142" rx="7" ry="5"/>
-                  </g>
-                  <g class="as-eset as-e-wait">
-                    <circle class="as-eye" cx="111" cy="138" r="9"/>
-                    <circle class="as-eye" cx="149" cy="138" r="9"/>
-                  </g>
-                  <g class="as-eset as-e-off">
-                    <path class="as-eline" d="M102 142h18M140 142h18"/>
-                  </g>
-                </g>
-                <path class="as-mouth" d="M112 172q18 12 36 0"/>
-                <ellipse class="as-mtalk" cx="130" cy="175" rx="10" ry="6"/>
-                <circle class="as-cheek" cx="92" cy="166" r="4.5"/>
-                <circle class="as-cheek" cx="168" cy="166" r="4.5"/>
-              </g>
-            </g>
-          </svg>
-        </div>
-        <div class="as-status" id="aura-stage-status">
-          <span class="as-mood" id="aura-stage-mood"><i></i><span id="aura-stage-moodt">Calm</span></span>
-          <span id="aura-stage-st" aria-live="polite">All 9 gates on standby</span>
-        </div>
-
-        <div class="as-say" id="aura-stage-say" aria-live="polite">
-          <div class="as-you" id="aura-stage-you"></div>
-          <div class="as-said" id="aura-stage-said">Ask Aura, or tell her what to do...</div>
-        </div>
-
-        <div class="as-note" id="aura-stage-note"></div>
-      </main>
-
-      <!-- Right Column -->
-      <aside class="as-col as-right">
-        <section class="as-card">
-          <h3>Decision journey <span id="aura-stage-tot"></span></h3>
-          <div class="as-verdict" id="aura-stage-vd">Ask me something. I will show every gate it passes.</div>
-          <div class="as-jr" id="aura-stage-jr"></div>
-        </section>
-        <section class="as-card as-card-about">
-          <h3>About me</h3>
-          <div class="as-muted" id="aura-stage-about">I am the guard between the AI and your devices. The AI proposes. The nine gates decide.</div>
-        </section>
-      </aside>
-
-      <div class="as-mini" id="aura-stage-mini"></div>
-
-      <!-- Bottom Dock -->
-      <footer class="as-dock" id="aura-stage-dock">
-        <div class="as-deck" id="aura-stage-deck"></div>
-        <div class="as-row">
-          <button type="button" class="as-mic" id="aura-stage-mic" aria-label="Talk to Aura" title="Click to speak (or press M)">
-            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 1 14 0M12 18v3"/></svg>
-            <span class="as-wave"><i></i><i></i><i></i><i></i><i></i></span>
-          </button>
-          <form class="as-field" id="aura-stage-form">
-            <input type="text" id="aura-stage-inp" autocomplete="off" placeholder="Ask Aura, or tell her what to do..." aria-label="Message">
-            <button class="as-send" id="aura-stage-send" aria-label="Send message" type="submit">
-              <svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
-            </button>
-          </form>
-          <div class="as-lang" role="group" aria-label="Language">
-            <button type="button" id="aura-stage-len" aria-pressed="true">EN</button>
-            <button type="button" id="aura-stage-lhi" aria-pressed="false">हिं</button>
-          </div>
-        </div>
-      </footer>
-
-      <!-- History Drawer -->
-      <div class="as-history-drawer" id="aura-stage-history-drawer" hidden>
-        <div class="as-drawer-header">
-          <h3>History</h3>
-          <button type="button" class="as-ib as-drawer-close" id="aura-stage-drawer-close" aria-label="Close history">✕</button>
-        </div>
-        <div class="as-drawer-body">
-          <div class="as-chat-log" id="aura-stage-chat-log" role="log" aria-live="polite"></div>
-        </div>
-      </div>
-      <div class="as-drawer-backdrop" id="aura-stage-drawer-backdrop" hidden></div>
-    </div>
-  </template>
-
-  <!-- Aura Stage Full-Screen Overlay Container -->
-  <div class="aura-stage-overlay as-root-overlay" id="aura-stage-overlay" hidden role="dialog" aria-modal="true" aria-label="Aura Stage"></div>
   {% endif %}
 
   <!-- Global Toast Notification Container -->

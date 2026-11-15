@@ -2,7 +2,7 @@
  * Aura Core Engine (web/static/js/aura_core.js)
  * Single owner of sending, polling, approvals, quarantine release,
  * hardware state, history, subtitles writer, language, speaker, and unified state.
- * pure renderers (Stage, Pod, Launcher) subscribe to state changes.
+ * Pure renderers (Stage, Pod, Launcher) subscribe to state changes.
  */
 (function () {
   "use strict";
@@ -17,25 +17,30 @@
   var STAGE_TO_GATE = {
     detection: 1,
     intent: 2,
+    intent_lock: 2,
     llm: 3,
+    model: 3,
     rbac: 4,
+    role: 4,
     param_guard: 5,
+    parameters: 5,
     rate_limit: 6,
     approval: 7,
     hardware: 8,
+    device: 8,
     output_scan: 9
   };
 
   var GATE_NAMES = [
-    "Injection scan",
+    "Detection",
     "Intent lock",
-    "Local model",
-    "Role permissions",
-    "Parameter bounds",
-    "Rate limits",
-    "Human approval",
-    "Hardware execution",
-    "Leak scan"
+    "Model",
+    "Role",
+    "Parameters",
+    "Rate limit",
+    "Approval",
+    "Device",
+    "Output scan"
   ];
 
   var GATE_HINTS = [
@@ -58,18 +63,16 @@
           : "Hello. I am Aura. Tell me what you need, and I will keep it safe.";
       },
       ok: "Action executed.",
-      lock: "Your account is locked. An administrator must release it.",
-      atk_confirm: "Send attack example? This will test prompt injection detection."
+      lock: "Your account has been quarantined after multiple security violations. An administrator must release it from the security console."
     },
     hi: {
       hi: function (r) {
         return r === "admin"
-          ? "ऑरा तैयार है। आपके व्यवस्थापक सत्र के लिए सभी नौ द्वार सक्रिय हैं।"
+          ? "ऑरा तैयार है। आपके एडमिन सत्र के लिए सभी नौ गेट सक्रिय हैं।"
           : "नमस्ते। मैं ऑरा हूँ। मुझे बताएं कि आपको क्या चाहिए, मैं इसे सुरक्षित रखूँगी।";
       },
       ok: "कार्रवाई पूरी हुई।",
-      lock: "आपका खाता निलंबित कर दिया गया है। व्यवस्थापक को इसे जारी करना होगा।",
-      atk_confirm: "आक्रमण का उदाहरण भेजें? यह प्रॉम्प्ट इंजेक्शन का परीक्षण करेगा।"
+      lock: "सुरक्षा नियमों के उल्लंघन के बाद आपका खाता रोक दिया गया है।"
     }
   };
 
@@ -81,197 +84,218 @@
     return arr;
   }
 
+  function getInitialRole() {
+    if (typeof document !== "undefined") {
+      var htmlRole = document.documentElement.getAttribute("data-role");
+      if (htmlRole === "admin" || htmlRole === "guest") return htmlRole;
+      var bodyRole = document.body ? document.body.getAttribute("data-role") : null;
+      if (bodyRole === "admin" || bodyRole === "guest") return bodyRole;
+    }
+    return "admin";
+  }
+
   function getInitialTheme() {
     if (typeof document !== "undefined") {
-      var dt = document.documentElement.getAttribute("data-theme");
-      if (dt === "light" || dt === "dark") return dt;
+      var attr = document.documentElement.getAttribute("data-theme");
+      if (attr === "light" || attr === "dark") return attr;
     }
     if (typeof localStorage !== "undefined") {
       try {
-        var st = localStorage.getItem("aegis_theme");
-        if (st === "light" || st === "dark") return st;
+        var saved = localStorage.getItem("aegis_theme");
+        if (saved === "light" || saved === "dark") return saved;
       } catch (e) {}
     }
     return "dark";
   }
 
-  function detectRole() {
-    if (typeof document !== "undefined") {
-      var r = document.body && document.body.dataset && document.body.dataset.role;
-      if (r) return r;
-      var el = document.getElementById("aura-stage-role") || document.getElementById("aura-role-indicator");
-      if (el && el.textContent && el.textContent.toLowerCase().indexOf("guest") !== -1) return "guest";
-    }
-    return "admin";
-  }
-
   function isPageMode() {
-    if (typeof document === "undefined") return false;
-    return Boolean(
-      document.getElementById("view-voice") ||
-      document.querySelector('[data-page-mode="true"]') ||
-      (window.location && window.location.pathname === "/voice")
-    );
+    if (typeof window === "undefined") return false;
+    var path = window.location.pathname || "";
+    return path === "/voice" || path.indexOf("/voice") === 0;
   }
 
+  // Unified State Tree
   var S = {
-    mode: isPageMode() ? "stage" : "launch",
-    mood: "idle",
+    mode: isPageMode() ? "stage" : "launch", // 'launch' | 'pod' | 'stage'
+    theme: getInitialTheme(),
+    role: getInitialRole(),
+    lang: "en",
+    speak: true,
+    tab: 0,
+    mood: "idle", // 'idle' | 'think' | 'allow' | 'block' | 'wait' | 'off'
+    status: "All 9 gates on standby",
+    health: "Model ready",
     you: "",
     said: "",
-    gates: initialGates(),
-    verdict: "Ask me something. I will show every gate it passes.",
+    verdict: "",
     totalMs: 0,
-    status: "All 9 gates on standby",
-    note: null,
-    pending: [],
-    badge: 0,
-    home: { light: false, door: "Locked", alarm: false, temp: "71°F" },
+    gates: initialGates(),
+    note: null, // { strikes: 1, strikeLimit: 3, text: '...' }
     locked: false,
-    role: detectRole(),
-    theme: getInitialTheme(),
-    speak: true,
-    lang: "en",
-    tab: 0,
+    badge: 0,
+    pending: [],
+    home: {
+      light: false,
+      door: "Locked",
+      alarm: false,
+      temp: "28 °C"
+    },
     lastResult: null
   };
 
-  var subscribers = [];
-  var typeTok = 0;
-  var tourTok = 0;
+  var listeners = [];
+  var sessionHistory = [];
   var pollTimer = null;
   var stallTimer = null;
   var moodResetTimer = null;
-  var sessionHistory = [];
+  var typewriterTimer = null;
+  var typewriterToken = 0;
+  var tourTok = 0;
+  var currentReqId = null;
+  var decidedRequests = {};
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      var savedDecided = sessionStorage.getItem("aegis_aura_decided");
+      if (savedDecided) decidedRequests = JSON.parse(savedDecided) || {};
+    } catch (e) {}
+  }
 
-  function cloneState() {
-    return {
-      mode: S.mode,
-      mood: S.mood,
-      you: S.you,
-      said: S.said,
-      gates: S.gates.map(function (g) { return { state: g.state, ms: g.ms }; }),
-      verdict: S.verdict,
-      totalMs: S.totalMs,
-      status: S.status,
-      note: S.note ? { strikes: S.note.strikes, strikeLimit: S.note.strikeLimit, text: S.note.text } : null,
-      pending: S.pending.map(function (p) {
-        return {
-          tool_name: p.tool_name,
-          request_id: p.request_id,
-          request_hash: p.request_hash,
-          timeout_seconds: p.timeout_seconds
-        };
-      }),
-      badge: S.badge,
-      home: { light: S.home.light, door: S.home.door, alarm: S.home.alarm, temp: S.home.temp },
-      locked: S.locked,
-      role: S.role,
-      theme: S.theme,
-      speak: S.speak,
-      lang: S.lang,
-      tab: S.tab,
-      lastResult: S.lastResult ? Object.assign({}, S.lastResult) : null
+  /* --------------------------------------------------------------------------
+     Session Storage Persistence
+     -------------------------------------------------------------------------- */
+  function saveSession() {
+    if (typeof sessionStorage === "undefined") return;
+    try {
+      var data = {
+        lastResult: S.lastResult,
+        history: sessionHistory.slice(-20),
+        lang: S.lang,
+        speak: S.speak,
+        activeReqId: currentReqId,
+        gates: S.gates,
+        mood: S.mood,
+        status: S.status,
+        health: S.health,
+        you: S.you,
+        said: S.said,
+        verdict: S.verdict,
+        totalMs: S.totalMs,
+        home: S.home,
+        pending: S.pending,
+        ts: Date.now()
+      };
+      sessionStorage.setItem("aegis_aura_session", JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  function restoreSession() {
+    if (typeof sessionStorage === "undefined") return false;
+    try {
+      var raw = sessionStorage.getItem("aegis_aura_session");
+      if (!raw) return false;
+      var data = JSON.parse(raw);
+      if (!data) return false;
+      if (data.lastResult) S.lastResult = data.lastResult;
+      if (Array.isArray(data.history)) sessionHistory = data.history.slice(-20);
+      if (data.lang === "en" || data.lang === "hi") S.lang = data.lang;
+      if (data.speak !== undefined) S.speak = Boolean(data.speak);
+      if (Array.isArray(data.gates) && data.gates.length === 9) S.gates = data.gates;
+      if (data.mood) S.mood = data.mood;
+      if (data.status) S.status = data.status;
+      if (data.health) S.health = data.health;
+      if (data.you) S.you = data.you;
+      if (data.said) S.said = data.said;
+      if (data.verdict) S.verdict = data.verdict;
+      if (typeof data.totalMs === "number") S.totalMs = data.totalMs;
+      if (data.home && typeof data.home === "object") Object.assign(S.home, data.home);
+      if (Array.isArray(data.pending)) {
+        S.pending = data.pending;
+        updateBadge();
+      }
+      if (data.activeReqId && (Date.now() - (data.ts || 0) < 90000)) {
+        currentReqId = data.activeReqId;
+        startPolling(data.activeReqId, data.ts || Date.now());
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     Observer Pattern
+     -------------------------------------------------------------------------- */
+  function subscribe(fn) {
+    if (typeof fn !== "function") return function () {};
+    listeners.push(fn);
+    try {
+      fn(cloneState());
+    } catch (e) {}
+    return function () {
+      listeners = listeners.filter(function (l) { return l !== fn; });
     };
   }
 
   function emit() {
     var snapshot = cloneState();
-    for (var i = 0; i < subscribers.length; i++) {
+    saveSession();
+    listeners.forEach(function (fn) {
       try {
-        subscribers[i](snapshot);
-      } catch (err) {
-        if (typeof console !== "undefined" && console.error) console.error("Aura subscriber error:", err);
-      }
-    }
-  }
-
-  function subscribe(fn) {
-    if (typeof fn !== "function") return function () {};
-    subscribers.push(fn);
-    try {
-      fn(cloneState());
-    } catch (e) {}
-    return function unsubscribe() {
-      var idx = subscribers.indexOf(fn);
-      if (idx !== -1) subscribers.splice(idx, 1);
-    };
-  }
-
-  function formatTime(ms) {
-    if (typeof ms !== "number" || isNaN(ms) || ms <= 0) return "";
-    if (ms < 1000) {
-      return ms < 10 ? ms.toFixed(2) + " ms" : (ms < 100 ? ms.toFixed(1) + " ms" : Math.round(ms) + " ms");
-    }
-    return (ms / 1000).toFixed(1) + " s";
-  }
-
-  function getCsrfToken() {
-    if (typeof api !== "undefined" && api.getCsrfToken) return api.getCsrfToken();
-    if (typeof document !== "undefined") {
-      var meta = document.querySelector('meta[name="csrf-token"]');
-      if (meta) return meta.getAttribute("content") || "";
-    }
-    return "";
-  }
-
-  function apiPost(url, body) {
-    if (typeof api !== "undefined" && api.post) {
-      return api.post(url, body);
-    }
-    if (typeof fetch === "undefined") {
-      return Promise.reject(new Error("fetch unavailable"));
-    }
-    var headers = {
-      "Content-Type": "application/json",
-      "Accept": "application/json"
-    };
-    var token = getCsrfToken();
-    if (token) headers["X-CSRF-Token"] = token;
-    return fetch(url, {
-      method: "POST",
-      headers: headers,
-      credentials: "same-origin",
-      body: JSON.stringify(body || {})
-    }).then(function (res) {
-      if (!res.ok) {
-        return res.json().catch(function () { return {}; }).then(function (err) {
-          var e = new Error((err && err.error) || "Request failed (" + res.status + ")");
-          e.status = res.status;
-          return Promise.reject(e);
-        });
-      }
-      return res.json();
+        fn(snapshot);
+      } catch (e) {}
     });
   }
 
-  function apiGet(url) {
-    if (typeof api !== "undefined" && api.get) {
-      return api.get(url);
-    }
-    if (typeof fetch === "undefined") {
-      return Promise.reject(new Error("fetch unavailable"));
-    }
-    return fetch(url, {
-      method: "GET",
-      headers: { "Accept": "application/json" },
-      credentials: "same-origin"
-    }).then(function (res) {
-      if (!res.ok) {
-        return res.json().catch(function () { return {}; }).then(function (err) {
-          var e = new Error((err && err.error) || "Request failed (" + res.status + ")");
-          e.status = res.status;
-          return Promise.reject(e);
-        });
-      }
-      return res.json();
-    });
+  function cloneState() {
+    return {
+      mode: S.mode,
+      theme: S.theme,
+      role: S.role,
+      lang: S.lang,
+      speak: S.speak,
+      tab: S.tab,
+      mood: S.mood,
+      status: S.status,
+      health: S.health,
+      you: S.you,
+      said: S.said,
+      verdict: S.verdict,
+      totalMs: S.totalMs,
+      gates: S.gates.map(function (g) { return { state: g.state, ms: g.ms }; }),
+      note: S.note ? { strikes: S.note.strikes, strikeLimit: S.note.strikeLimit, text: S.note.text } : null,
+      locked: S.locked,
+      badge: S.badge,
+      pending: S.pending.map(function (p) {
+        return {
+          request_id: p.request_id,
+          request_hash: p.request_hash,
+          tool: p.tool || p.tool_name,
+          tool_name: p.tool_name || p.tool,
+          args: p.args,
+          expires_in_seconds: p.expires_in_seconds,
+          timeout_seconds: p.timeout_seconds,
+          risk: p.risk
+        };
+      }),
+      home: {
+        light: S.home.light,
+        door: S.home.door,
+        alarm: S.home.alarm,
+        temp: S.home.temp
+      },
+      lastResult: S.lastResult
+    };
   }
 
   /* --------------------------------------------------------------------------
-     Single Subtitle Writer (Cancellable Token, Prefix Slicing)
+     Speech & Subtitles
      -------------------------------------------------------------------------- */
   function cancelSpeech() {
+    typewriterToken++;
+    if (typewriterTimer) {
+      clearInterval(typewriterTimer);
+      typewriterTimer = null;
+    }
     if (typeof window !== "undefined" && window.speechSynthesis) {
       try {
         window.speechSynthesis.cancel();
@@ -279,64 +303,51 @@
     }
   }
 
-  function speakText(text) {
-    if (!S.speak || typeof window === "undefined" || !window.speechSynthesis) return;
-    try {
-      window.speechSynthesis.cancel();
-      if (!text) return;
-      var u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.0;
-      u.pitch = 1.05;
-      if (S.lang === "hi") {
-        u.lang = "hi-IN";
-      } else {
-        u.lang = "en-US";
-      }
-      var voices = window.speechSynthesis.getVoices();
-      if (voices && voices.length) {
-        for (var i = 0; i < voices.length; i++) {
-          var v = voices[i];
-          if (S.lang === "hi" && v.lang && v.lang.indexOf("hi") !== -1) {
-            u.voice = v;
-            break;
-          } else if (S.lang === "en" && v.lang && v.lang.indexOf("en") !== -1) {
-            if (v.name && (v.name.indexOf("Natural") !== -1 || v.name.indexOf("Google") !== -1 || v.name.indexOf("David") !== -1)) {
-              u.voice = v;
-              break;
-            }
-          }
-        }
-      }
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
-
-  function say(text, you) {
-    var tk = ++typeTok;
-    if (you !== undefined && you !== null) {
-      S.you = you;
-      recordHistory("user", you);
+  function say(text, userEcho) {
+    if (userEcho) {
+      S.you = userEcho;
+      recordHistory("user", userEcho);
     }
     if (!text) {
       S.said = "";
       emit();
       return Promise.resolve();
     }
-    recordHistory("assistant", text);
-    speakText(text);
+
+    recordHistory("aura", text);
+
+    if (S.speak && typeof window !== "undefined") {
+      if (typeof AuraVoice !== "undefined" && AuraVoice.speakPlain) {
+        AuraVoice.speakPlain(text, S.lang);
+      }
+    }
+
+    return typewrite(text);
+  }
+
+  function typewrite(text) {
+    var myToken = ++typewriterToken;
+    if (typewriterTimer) {
+      clearInterval(typewriterTimer);
+      typewriterTimer = null;
+    }
 
     return new Promise(function (resolve) {
       var len = text.length;
+      if (len === 0) {
+        S.said = "";
+        emit();
+        resolve();
+        return;
+      }
+
       var i = 0;
-      var step = Math.max(1, Math.floor(len / 35));
-      var interval = Math.max(16, Math.min(32, Math.floor(650 / (len || 1))));
+      var step = Math.max(1, Math.floor(len / 45));
+      var interval = 22;
 
-      S.said = "";
-      emit();
-
-      var timer = setInterval(function () {
-        if (tk !== typeTok) {
-          clearInterval(timer);
+      typewriterTimer = setInterval(function () {
+        if (myToken !== typewriterToken) {
+          clearInterval(typewriterTimer);
           resolve();
           return;
         }
@@ -344,7 +355,7 @@
         if (i >= len) {
           i = len;
           S.said = text;
-          clearInterval(timer);
+          clearInterval(typewriterTimer);
           emit();
           resolve();
         } else {
@@ -365,6 +376,7 @@
     if (sessionHistory.length > 20) {
       sessionHistory.shift();
     }
+    saveSession();
   }
 
   function getHistory() {
@@ -439,6 +451,7 @@
     if (S.locked) {
       setMood("off");
       S.status = "Account locked";
+      S.verdict = "Account locked. 3 of 3 strikes reached. An admin must release this account.";
       S.note = { strikes: 3, strikeLimit: 3, text: "Locked. An admin must release it." };
     } else {
       setMood("idle");
@@ -494,6 +507,24 @@
       .catch(function () {});
   }
 
+  function fetchHealth() {
+    return apiGet("/api/health")
+      .then(function (data) {
+        if (!data) return;
+        if (data.status === "ok" || data.status === "healthy" || data.ready) {
+          S.health = "Model ready";
+        } else if (data.status === "warming" || data.warming) {
+          S.health = "Model warming up";
+        } else {
+          S.health = "Worker offline";
+        }
+        emit();
+      })
+      .catch(function () {
+        // Keep default S.health
+      });
+  }
+
   /* --------------------------------------------------------------------------
      Theme Management
      -------------------------------------------------------------------------- */
@@ -540,7 +571,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     Cleaners
+     Cleaners & Formatters
      -------------------------------------------------------------------------- */
   function cleanReason(raw) {
     if (!raw || typeof raw !== "string") return "Security check failed.";
@@ -566,6 +597,56 @@
       .trim();
   }
 
+  function formatTime(ms) {
+    if (typeof ms !== "number" || isNaN(ms) || ms < 0) return "";
+    if (ms < 1000) {
+      return Number(ms.toPrecision(3)) + " ms";
+    }
+    return (ms / 1000).toFixed(1) + " s";
+  }
+
+  function getCsrfToken() {
+    if (typeof api !== "undefined" && api.getCsrfToken) return api.getCsrfToken();
+    if (typeof document !== "undefined") {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      if (meta) return meta.getAttribute("content") || "";
+      var inp = document.querySelector('input[name="csrf_token"]');
+      if (inp) return inp.value || "";
+    }
+    return "";
+  }
+
+  function apiPost(url, payload) {
+    var csrf = getCsrfToken();
+    var headers = { "Content-Type": "application/json" };
+    if (csrf) {
+      headers["X-CSRF-Token"] = csrf;
+      headers["X-CSRFToken"] = csrf;
+    }
+    return fetch(url, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(payload || {})
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (err) {
+          throw new Error(err.error || err.message || ("HTTP " + res.status));
+        });
+      }
+      return res.json();
+    });
+  }
+
+  function apiGet(url) {
+    return fetch(url, {
+      method: "GET",
+      headers: { "Accept": "application/json" }
+    }).then(function (res) {
+      if (!res.ok) return null;
+      return res.json();
+    });
+  }
+
   /* --------------------------------------------------------------------------
      Core Send & Poll Engine (Only Owner)
      -------------------------------------------------------------------------- */
@@ -578,7 +659,6 @@
       return Promise.resolve();
     }
 
-    // Cancel in-flight polling or speech
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -593,7 +673,6 @@
     }
     cancelSpeech();
 
-    // Reset gates & set thinking state
     S.gates = initialGates();
     S.you = rawText;
     S.said = "";
@@ -613,9 +692,11 @@
           return;
         }
         var reqId = data.request_id || data.id || data.req_id;
+        currentReqId = reqId;
+        saveSession();
         startPolling(reqId, Date.now());
       })
-      .catch(function (err) {
+      .catch(function () {
         setMood("block");
         setStatusText("Network error");
         say("Error connecting to Aegis gateway.");
@@ -623,13 +704,20 @@
   }
 
   function startPolling(reqId, startTime) {
+    currentReqId = reqId;
     var lastKnownStage = null;
     var lastChangeTime = Date.now();
+
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
 
     pollTimer = setInterval(function () {
       if (Date.now() - startTime > 90000) {
         clearInterval(pollTimer);
         pollTimer = null;
+        currentReqId = null;
         setMood("block");
         setStatusText("Polling timed out");
         say("Operation timed out while waiting for gate decisions.");
@@ -638,9 +726,8 @@
 
       apiGet("/api/console/poll/" + encodeURIComponent(reqId))
         .then(function (data) {
-          if (!data) return;
+          if (!data || !currentReqId || currentReqId !== reqId) return;
 
-          // Compute step durations and map states
           var steps = Array.isArray(data.steps) ? data.steps : [];
           var activeStage = data.active_stage || null;
 
@@ -657,12 +744,26 @@
             emit();
           }
 
-          // Live progress updates
+          // Check for pending approvals in steps
+          var pendingSteps = steps.filter(function (s) {
+            var d = s.detail || {};
+            var rid = d.request_id || s.request_id;
+            if (rid && decidedRequests[rid]) return false;
+            return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
+          });
+
+          if (!data.final && (pendingSteps.length > 0 || (activeStage === "approval" && S.pending.length > 0))) {
+            handleWaitingForApproval(pendingSteps, reqId);
+            return;
+          }
+
+          // Live progress updates (no fake delta times)
           updateLiveGates(steps, activeStage);
 
           if (data.final || data.status === "completed" || data.status === "complete") {
             clearInterval(pollTimer);
             pollTimer = null;
+            currentReqId = null;
             var finalData = data.final || data;
             if (!finalData.steps && steps.length) finalData.steps = steps;
             handleResultComplete(finalData, reqId);
@@ -671,6 +772,7 @@
         .catch(function () {
           clearInterval(pollTimer);
           pollTimer = null;
+          currentReqId = null;
           setMood("block");
           setStatusText("Network error");
           say("Error polling gateway decisions.");
@@ -678,46 +780,121 @@
     }, 350);
   }
 
-  function computeStepTimes(steps) {
-    var res = {};
-    if (!steps || !steps.length) return res;
+  function handleWaitingForApproval(pendingSteps, reqId) {
+    var wasWaiting = (S.mood === "wait");
+    setMood("wait");
+    // Ensure gates 1 to 6 are marked pass if not stopped, Gate 7 (approval) is active
+    for (var k = 0; k < 6; k++) {
+      if (S.gates[k].state === "none") S.gates[k].state = "pass";
+    }
+    S.gates[6].state = "active";
+    S.gates[6].ms = "";
 
-    // Check if real time_ms exists
-    var hasNumeric = false;
-    steps.forEach(function (s) {
-      if (typeof s.time_ms === "number" && s.time_ms > 0) hasNumeric = true;
+    var stepApprovals = [];
+    pendingSteps.forEach(function (s, idx) {
+      var d = s.detail || {};
+      var rid = d.request_id || (reqId + "_step_" + idx);
+      if (decidedRequests[rid]) return;
+      stepApprovals.push({
+        request_id: rid,
+        request_hash: d.request_hash || s.request_hash || "",
+        tool: d.tool || d.tool_name || s.tool || "Privileged action",
+        tool_name: d.tool || d.tool_name || s.tool || "Privileged action",
+        args: d.args || s.args || {},
+        expires_in_seconds: typeof d.expires_in_seconds === "number" ? d.expires_in_seconds : (d.timeout_seconds || 60),
+        timeout_seconds: d.timeout_seconds || 60,
+        risk: d.risk || "HIGH RISK"
+      });
     });
 
-    if (hasNumeric) {
-      steps.forEach(function (s) {
-        if (s.stage && typeof s.time_ms === "number") {
-          res[s.stage] = s.time_ms;
-        }
-      });
-      return res;
+    if (stepApprovals.length > 0) {
+      mergeApprovals(stepApprovals);
     }
 
-    // Otherwise derive from consecutive step timestamps
-    var stageStarts = {};
-    steps.forEach(function (s) {
-      if (!s.stage) return;
-      var ts = s.timestamp ? Date.parse(s.timestamp) : 0;
-      if (!ts) return;
-      var st = String(s.status || "").toLowerCase();
-      if (st === "running" && !stageStarts[s.stage]) {
-        stageStarts[s.stage] = ts;
-      } else if ((st === "pass" || st === "block" || st === "stop" || st === "deny") && stageStarts[s.stage]) {
-        var diff = Math.max(0.1, ts - stageStarts[s.stage]);
-        res[s.stage] = diff;
+    if (S.role === "admin") {
+      fetchPendingApprovals();
+    }
+
+    S.status = "Gate 7 - Approval: waiting for an admin";
+    var pCount = S.pending.length || stepApprovals.length || 1;
+    S.verdict = "Waiting for an admin to approve " + pCount + " action(s).";
+    if (!wasWaiting) {
+      var waitText = (S.role === "admin")
+        ? "The approval card is ready for you."
+        : "This needs an admin to approve.";
+      say(waitText);
+    } else {
+      emit();
+    }
+  }
+
+  function mergeApprovals(items) {
+    if (!Array.isArray(items)) return;
+    var map = {};
+    S.pending.forEach(function (p) {
+      if (p.request_id && !decidedRequests[p.request_id]) map[p.request_id] = p;
+    });
+    items.forEach(function (it) {
+      var rid = it.request_id;
+      if (!rid || decidedRequests[rid]) return;
+      if (!map[rid]) {
+        map[rid] = it;
+      } else {
+        if (typeof it.expires_in_seconds === "number") {
+          map[rid].expires_in_seconds = it.expires_in_seconds;
+        }
       }
     });
+    S.pending = Object.values(map);
+    updateBadge();
+    emit();
+    saveSession();
+  }
 
-    return res;
+  function fetchPendingApprovals() {
+    if (S.role !== "admin") return Promise.resolve();
+    return apiGet("/api/approvals/pending")
+      .then(function (data) {
+        if (!data || !Array.isArray(data.pending)) return;
+        var existingMap = {};
+        S.pending.forEach(function (p) {
+          if (!decidedRequests[p.request_id]) existingMap[p.request_id] = p;
+        });
+        data.pending.forEach(function (item) {
+          var reqId = item.request_id;
+          if (!reqId || decidedRequests[reqId]) return;
+          if (!existingMap[reqId]) {
+            existingMap[reqId] = {
+              request_id: reqId,
+              request_hash: item.request_hash || "",
+              tool: item.tool || item.tool_name || "Privileged action",
+              tool_name: item.tool || item.tool_name || "Privileged action",
+              args: item.args || {},
+              expires_in_seconds: typeof item.expires_in_seconds === "number" ? item.expires_in_seconds : (item.timeout_seconds || 60),
+              timeout_seconds: item.timeout_seconds || 60,
+              risk: item.risk || "HIGH RISK"
+            };
+          } else {
+            if (typeof item.expires_in_seconds === "number") {
+              existingMap[reqId].expires_in_seconds = item.expires_in_seconds;
+            }
+          }
+        });
+        S.pending = Object.values(existingMap).filter(function (p) {
+          return !decidedRequests[p.request_id];
+        });
+        updateBadge();
+        if (S.pending.length > 0 && S.mood === "wait") {
+          S.verdict = "Waiting for an admin to approve " + S.pending.length + " action(s).";
+        }
+        emit();
+        saveSession();
+      })
+      .catch(function () {});
   }
 
   function updateLiveGates(steps, activeStage) {
     var newGates = initialGates();
-    var stepTimes = computeStepTimes(steps);
 
     steps.forEach(function (s) {
       if (!s.stage || !STAGE_TO_GATE[s.stage]) return;
@@ -725,7 +902,7 @@
       var st = String(s.status || "").toLowerCase();
       if (st === "pass" || st === "ok" || st === "allow") {
         newGates[gIdx].state = "pass";
-        newGates[gIdx].ms = formatTime(s.time_ms || stepTimes[s.stage]);
+        newGates[gIdx].ms = (typeof s.time_ms === "number" && s.time_ms > 0) ? formatTime(s.time_ms) : "";
       } else if (st === "skip" || st === "not_needed") {
         newGates[gIdx].state = "skip";
         newGates[gIdx].ms = "";
@@ -744,6 +921,10 @@
       S.status = "Working...";
     }
 
+    if (S.gates[6] && S.gates[6].state === "stop") {
+      newGates[6].state = "stop";
+    }
+
     S.gates = newGates;
     emit();
   }
@@ -751,14 +932,14 @@
   function handleResultComplete(data, reqId) {
     var dec = String(data.decision || "BLOCK").toUpperCase();
     var steps = Array.isArray(data.steps) ? data.steps : [];
-    var stepTimes = computeStepTimes(steps);
 
     var totalMs = 0;
-    Object.keys(stepTimes).forEach(function (k) {
-      if (typeof stepTimes[k] === "number") totalMs += stepTimes[k];
-    });
+    var finalTimeByStage = {};
     steps.forEach(function (s) {
-      if (typeof s.time_ms === "number") totalMs += s.time_ms;
+      if (s.stage && typeof s.time_ms === "number" && s.time_ms > 0) {
+        totalMs += s.time_ms;
+        finalTimeByStage[s.stage] = s.time_ms;
+      }
     });
     S.totalMs = totalMs;
 
@@ -775,7 +956,7 @@
         var st = String(s.status || "").toLowerCase();
         if (st === "pass" || st === "ok" || st === "allow") {
           newGates[gIdx].state = "pass";
-          newGates[gIdx].ms = formatTime(s.time_ms || stepTimes[s.stage]);
+          newGates[gIdx].ms = formatTime(s.time_ms || finalTimeByStage[s.stage]);
           passCount++;
         } else if (st === "skip" || st === "not_needed") {
           newGates[gIdx].state = "skip";
@@ -784,7 +965,6 @@
         }
       });
 
-      // Default any unreached gate to skip
       for (var i = 0; i < 9; i++) {
         if (newGates[i].state === "none") {
           newGates[i].state = "skip";
@@ -823,7 +1003,7 @@
       for (var j = 0; j < 9; j++) {
         if (j < stopIdx) {
           newGates[j].state = "pass";
-          newGates[j].ms = formatTime(stepTimes[Object.keys(STAGE_TO_GATE)[j]]);
+          newGates[j].ms = formatTime(finalTimeByStage[Object.keys(STAGE_TO_GATE)[j]]);
         } else if (j === stopIdx) {
           newGates[j].state = "stop";
           newGates[j].ms = "";
@@ -847,6 +1027,8 @@
       if (strikes >= strikeLimit) {
         S.locked = true;
         setMood("off");
+        S.status = "Account locked";
+        S.verdict = "Account locked. 3 of 3 strikes reached. An admin must release this account.";
         S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account is quarantined. An admin must release it." };
         say(T[S.lang].lock);
       } else {
@@ -874,25 +1056,27 @@
       newGates[6].ms = "";
       S.gates = newGates;
 
-      setStatusText("Gate 7 - Approval: waiting for admin approval");
-      S.verdict = "Waiting for an administrator to review this action.";
+      setStatusText("Gate 7 - Approval: waiting for an admin");
+      S.verdict = "Waiting for an admin to approve 1 action(s).";
 
       var pendingList = Array.isArray(data.pending_approvals) ? data.pending_approvals : [{
+        tool: data.tool_called || "Privileged action",
         tool_name: data.tool_called || "Privileged action",
         request_id: reqId,
         request_hash: data.request_hash || "",
-        timeout_seconds: 60
+        timeout_seconds: 60,
+        expires_in_seconds: 60
       }];
-      syncApprovals(pendingList);
+      mergeApprovals(pendingList);
 
       var waitMsg = (S.role === "admin")
-        ? "This needs your approval. The approval card is ready for you."
-        : "This needs an admin to approve. I will tell you when it is decided.";
+        ? "The approval card is ready for you."
+        : "This needs an admin to approve.";
       say(waitMsg);
 
       S.lastResult = {
         decision: "WAITING",
-        pending: pendingList
+        pending: S.pending
       };
     }
 
@@ -900,6 +1084,7 @@
       window.__auraLastResult = S.lastResult;
     }
     emit();
+    saveSession();
   }
 
   /* --------------------------------------------------------------------------
@@ -911,37 +1096,76 @@
       return Promise.reject(new Error("Admin required"));
     }
 
+    if (!reqHash && S.pending) {
+      for (var i = 0; i < S.pending.length; i++) {
+        if (S.pending[i].request_id === reqId && S.pending[i].request_hash) {
+          reqHash = S.pending[i].request_hash;
+          break;
+        }
+      }
+    }
+
+    decidedRequests[reqId] = true;
+    if (typeof sessionStorage !== "undefined") {
+      try {
+        sessionStorage.setItem("aegis_aura_decided", JSON.stringify(decidedRequests));
+      } catch (e) {}
+    }
+
+    if (!approved && (!S.pending || S.pending.length <= 1)) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      currentReqId = null;
+    }
+
     return apiPost("/api/approvals/decide", {
       request_id: reqId,
       request_hash: reqHash || "",
       approved: Boolean(approved)
     }).then(function () {
-      // Remove decided item from pending
       S.pending = S.pending.filter(function (p) { return p.request_id !== reqId; });
       updateBadge();
 
       if (approved) {
-        setMood("allow");
-        S.gates[6].state = "pass";
-        S.gates[7].state = "pass";
-        S.gates[8].state = "pass";
-        S.verdict = "Approved by the admin. Gates 7 to 9 passed.";
-        setStatusText("Done");
-        say("Approved by a human operator. Action completed.");
-        moodResetTimer = setTimeout(function () {
-          if (!S.pending.length) setMood("idle");
-        }, 4000);
+        if (S.pending.length > 0) {
+          S.verdict = "Waiting for an admin to approve " + S.pending.length + " action(s).";
+          emit();
+          saveSession();
+        } else {
+          setMood("allow");
+          S.gates[6].state = "pass";
+          if (currentReqId) {
+            startPolling(currentReqId, Date.now());
+          } else {
+            S.gates[7].state = "pass";
+            S.gates[8].state = "pass";
+            S.verdict = "Allowed. 9 of 9 gates checked, 0 not needed.";
+            setStatusText("Done");
+            say("Approved by a human operator. Action completed.");
+          }
+        }
       } else {
         setMood("block");
         S.gates[6].state = "stop";
-        S.verdict = "Denied by the admin at Gate 7.";
         setStatusText("Stopped at Gate 7 - Approval");
-        say("Denied by a human operator. Nothing was sent to the device.");
-        moodResetTimer = setTimeout(function () {
-          setMood("idle");
-        }, 5000);
+        var denyMsg = "Denied by a human operator. Nothing was sent to the device.";
+        S.said = denyMsg;
+        S.verdict = denyMsg;
+        say(denyMsg);
+        if (currentReqId) {
+          if (S.pending.length === 0) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            currentReqId = null;
+          } else {
+            startPolling(currentReqId, Date.now());
+          }
+        }
       }
       emit();
+      saveSession();
     });
   }
 
@@ -955,6 +1179,7 @@
         setStatusText("All 9 gates on standby");
         say("Account released. I am back on duty.");
         emit();
+        saveSession();
       });
   }
 
@@ -1016,15 +1241,53 @@
   }
 
   /* --------------------------------------------------------------------------
+     Timers (Approvals Refresh & Expiry Countdown)
+     -------------------------------------------------------------------------- */
+  if (typeof window !== "undefined") {
+    // 3-second periodic pending approvals refresher for admin
+    setInterval(function () {
+      if (S.role === "admin" && (S.mode === "stage" || S.mode === "pod" || isPageMode())) {
+        fetchPendingApprovals();
+      }
+    }, 3000);
+
+    // 1-second countdown for local pending approval tickets
+    setInterval(function () {
+      if (!S.pending || !S.pending.length) return;
+      var changed = false;
+      S.pending.forEach(function (p) {
+        if (typeof p.expires_in_seconds === "number" && p.expires_in_seconds > 0) {
+          p.expires_in_seconds--;
+          changed = true;
+        }
+      });
+      if (changed) {
+        emit();
+      }
+    }, 1000);
+  }
+
+  /* --------------------------------------------------------------------------
      Initialization
      -------------------------------------------------------------------------- */
   function init() {
+    var hadSession = restoreSession();
     fetchHardwareStatus();
+    fetchHealth();
+    if (S.role === "admin") {
+      fetchPendingApprovals();
+    }
     if (isPageMode()) {
       S.mode = "stage";
-      setTimeout(function () {
-        say(T[S.lang].hi(S.role));
-      }, 500);
+      if (!hadSession || (!S.said && !S.you)) {
+        setTimeout(function () {
+          say(T[S.lang].hi(S.role));
+        }, 500);
+      } else {
+        emit();
+      }
+    } else {
+      emit();
     }
   }
 
@@ -1052,6 +1315,7 @@
     releaseQuarantine: releaseQuarantine,
     setMood: setMood,
     syncApprovals: syncApprovals,
+    mergeApprovals: mergeApprovals,
     syncLockedState: syncLockedState,
     setTheme: setTheme,
     toggleTheme: toggleTheme,
@@ -1066,6 +1330,7 @@
     cleanReply: cleanReply,
     getHistory: getHistory,
     fetchHardwareStatus: fetchHardwareStatus,
+    fetchHealth: fetchHealth,
     STAGE_TO_GATE: STAGE_TO_GATE,
     GATE_NAMES: GATE_NAMES,
     GATE_HINTS: GATE_HINTS
