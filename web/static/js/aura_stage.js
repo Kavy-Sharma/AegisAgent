@@ -74,6 +74,7 @@
 
   function cacheDom() {
     dom.stage = $("aura-stage");
+    dom.statusPill = $("aura-stage-status-pill");
     dom.pillText = $("aura-stage-pill-text");
     dom.themeBtn = $("aura-stage-theme");
     dom.privacyBtn = $("aura-stage-privacy-btn");
@@ -87,8 +88,10 @@
     dom.appr = $("aura-stage-appr");
     dom.ring = $("aura-stage-ring");
     dom.fx = $("aura-stage-fx");
+    dom.statusRow = $("aura-stage-status");
     dom.st = $("aura-stage-st");
     dom.mood = $("aura-stage-mood");
+    dom.dots = $("aura-stage-dots");
     dom.you = $("aura-stage-you");
     dom.said = $("aura-stage-said");
     dom.note = $("aura-stage-note");
@@ -97,6 +100,9 @@
     dom.vd = $("aura-stage-vd");
     dom.mini = $("aura-stage-mini");
     dom.deck = $("aura-stage-deck");
+    dom.lockedRow = $("aura-stage-locked");
+    dom.lockMsg = $("aura-stage-lock-msg");
+    dom.releaseBtn = $("aura-stage-release-btn");
     dom.mic = $("aura-stage-mic");
     dom.typeBtn = $("aura-stage-type-btn");
     dom.form = $("aura-stage-form");
@@ -104,6 +110,7 @@
     dom.send = $("aura-stage-send");
     dom.len = $("aura-stage-len");
     dom.lhi = $("aura-stage-lhi");
+    dom.footnote = $("aura-stage-footnote");
     dom.drawer = $("aura-stage-history-drawer");
     dom.drawerClose = $("aura-stage-drawer-close");
     dom.drawerBackdrop = $("aura-stage-drawer-backdrop");
@@ -489,37 +496,22 @@
      Note & Strikes Rendering
      -------------------------------------------------------------------------- */
   function renderNote(note, locked) {
-    if (!dom.note) return;
-    dom.note.textContent = "";
-
-    if (locked) {
-      var lockedSpan = document.createElement("span");
-      lockedSpan.className = "as-locked-note";
-      lockedSpan.textContent = "Locked. An admin must release it.";
-      dom.note.appendChild(lockedSpan);
-      return;
-    }
-
-    if (!note) return;
-
-    if (typeof note.strikes === "number" && note.strikes > 0) {
-      var dotsWrap = document.createElement("span");
-      dotsWrap.className = "as-dots";
-      var limit = note.strikeLimit || 3;
-      for (var i = 0; i < limit; i++) {
-        var dot = document.createElement("i");
-        if (i < note.strikes) {
-          dot.className = "as-on";
-        }
-        dotsWrap.appendChild(dot);
+    if (dom.dots) {
+      var dots = dom.dots.querySelectorAll("i");
+      var strikes = (note && typeof note.strikes === "number") ? note.strikes : (locked ? 3 : 0);
+      for (var i = 0; i < dots.length; i++) {
+        dots[i].classList.toggle("as-on", i < strikes);
       }
-      dom.note.appendChild(dotsWrap);
     }
 
-    if (note.text) {
-      var textSpan = document.createElement("span");
-      textSpan.textContent = note.text;
-      dom.note.appendChild(textSpan);
+    if (dom.note) {
+      if (locked) {
+        dom.note.textContent = "Locked. An admin must release it.";
+      } else if (note && note.text) {
+        dom.note.textContent = note.text;
+      } else {
+        dom.note.textContent = "";
+      }
     }
   }
 
@@ -530,6 +522,9 @@
     if (!dom.drawer || !dom.drawerBackdrop) return;
     dom.drawer.hidden = false;
     dom.drawerBackdrop.hidden = false;
+    if (dom.stage) {
+      dom.stage.classList.add("as-drawer-open");
+    }
 
     if (dom.chatLog && typeof AuraCore !== "undefined") {
       dom.chatLog.textContent = "";
@@ -563,63 +558,13 @@
   function closeHistoryDrawer() {
     if (dom.drawer) dom.drawer.hidden = true;
     if (dom.drawerBackdrop) dom.drawerBackdrop.hidden = true;
+    if (dom.stage) {
+      dom.stage.classList.remove("as-drawer-open");
+    }
   }
 
-  /* --------------------------------------------------------------------------
-     Canvas Particles (55% alpha in Light Theme)
-     -------------------------------------------------------------------------- */
   function initParticles() {
-    if (!dom.fx) return;
-    particles = [];
-    var w = dom.fx.clientWidth || window.innerWidth;
-    var h = dom.fx.clientHeight || window.innerHeight;
-    dom.fx.width = w;
-    dom.fx.height = h;
-
-    for (var i = 0; i < 60; i++) {
-      particles.push({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: Math.random() * 1.8 + 0.4,
-        vx: (Math.random() - 0.5) * 0.12,
-        vy: -Math.random() * 0.25 - 0.05,
-        a: Math.random() * 0.5 + 0.15
-      });
-    }
-
-    if (!animFrameId) {
-      animateParticles();
-    }
-  }
-
-  function animateParticles() {
-    animFrameId = requestAnimationFrame(animateParticles);
-    if (!dom.fx || !dom.stage || dom.stage.offsetParent === null) return;
-    var ctx = dom.fx.getContext("2d");
-    if (!ctx) return;
-
-    var w = dom.fx.width;
-    var h = dom.fx.height;
-    ctx.clearRect(0, 0, w, h);
-
-    var isLight = (typeof AuraCore !== "undefined" && AuraCore.getState().theme === "light");
-    var themeAlpha = isLight ? 0.55 : 1.0;
-    var moodColor = isLight ? "#0d8c7b" : "#5ee6d0";
-
-    for (var i = 0; i < particles.length; i++) {
-      var p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.y < -5) {
-        p.y = h + 5;
-        p.x = Math.random() * w;
-      }
-      ctx.globalAlpha = Math.max(0, p.a) * themeAlpha;
-      ctx.fillStyle = moodColor;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Stage background is unified with site theme; particle canvas removed.
   }
 
   /* --------------------------------------------------------------------------
@@ -677,6 +622,10 @@
     if (dom.pillText) {
       dom.pillText.textContent = state.health || "Model ready";
     }
+    if (dom.statusPill) {
+      dom.statusPill.classList.remove("is-ok", "is-amber", "is-neutral");
+      dom.statusPill.classList.add(state.healthCls || "is-ok");
+    }
 
     // 3. Status Line
     if (dom.st) {
@@ -690,7 +639,14 @@
 
     // 5. Subtitles
     if (dom.you) dom.you.textContent = state.you || "";
-    if (dom.said) dom.said.textContent = state.said || "";
+    if (dom.said) {
+      dom.said.textContent = state.said || "";
+      if (state.said && state.said.length > 120) {
+        dom.said.classList.add("is-long");
+      } else {
+        dom.said.classList.remove("is-long");
+      }
+    }
 
     // 6. Ring & Face
     renderFace(state.mood);
@@ -719,8 +675,24 @@
     // 10. Approvals
     renderApprovals(state);
 
-    // 11. Command Deck
-    renderDeck(state);
+    // 11. Command Deck & Locked Row
+    if (dom.deck) {
+      dom.deck.hidden = Boolean(state.locked);
+    }
+    if (dom.lockedRow) {
+      dom.lockedRow.hidden = !state.locked;
+    }
+    if (dom.releaseBtn) {
+      var isAdmin = false;
+      try {
+        isAdmin = (typeof AuraCore !== "undefined" && AuraCore.getRole && AuraCore.getRole() === "admin") ||
+          (document.body && document.body.dataset && document.body.dataset.role === "admin");
+      } catch (e) {}
+      dom.releaseBtn.hidden = !(state.locked && isAdmin);
+    }
+    if (!state.locked) {
+      renderDeck(state);
+    }
 
     // 12. Theme Button
     if (dom.themeBtn) {
@@ -909,13 +881,15 @@
       }
     });
 
+    if (dom.releaseBtn) {
+      dom.releaseBtn.addEventListener("click", function () {
+        if (typeof AuraCore !== "undefined" && AuraCore.releaseQuarantine) {
+          AuraCore.releaseQuarantine();
+        }
+      });
+    }
+
     window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("resize", function () {
-      if (dom.fx) {
-        dom.fx.width = dom.fx.clientWidth || window.innerWidth;
-        dom.fx.height = dom.fx.clientHeight || window.innerHeight;
-      }
-    });
   }
 
   function getCore() {
@@ -931,7 +905,6 @@
       buildJourney();
       buildHome();
       wireEvents();
-      initParticles();
 
       // Check SpeechRecognition support on startup
       var SR = (typeof window !== "undefined") ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;

@@ -125,6 +125,7 @@
     mood: "idle", // 'idle' | 'think' | 'allow' | 'block' | 'wait' | 'off'
     status: "All 9 gates on standby",
     health: "Model ready",
+    healthCls: "is-ok",
     you: "",
     said: "",
     verdict: "",
@@ -176,6 +177,7 @@
         mood: S.mood,
         status: S.status,
         health: S.health,
+      healthCls: S.healthCls,
         you: S.you,
         said: S.said,
         verdict: S.verdict,
@@ -257,6 +259,7 @@
       mood: S.mood,
       status: S.status,
       health: S.health,
+      healthCls: S.healthCls,
       you: S.you,
       said: S.said,
       verdict: S.verdict,
@@ -507,17 +510,35 @@
       .catch(function () {});
   }
 
+  function deriveHealthStatus(data) {
+    if (!data) return { text: "Worker offline", cls: "is-amber" };
+    var ollamaOk = Boolean(data.ollama && (data.ollama.ok || data.ollama.status === "ready"));
+    if (!ollamaOk) {
+      return { text: "Model offline", cls: "is-amber" };
+    }
+    var isSim = Boolean(
+      data.hardware_mode === "virtual" ||
+      data.hardware_status === "virtual" ||
+      (data.device && data.device.transport === "virtual") ||
+      data.environment === "office"
+    );
+    if (isSim) {
+      return { text: "Simulation mode", cls: "is-neutral" };
+    }
+    var workerAlive = Boolean(data.worker && data.worker.alive);
+    if (!workerAlive) {
+      return { text: "Worker offline", cls: "is-amber" };
+    }
+    return { text: "Model ready", cls: "is-ok" };
+  }
+
   function fetchHealth() {
     return apiGet("/api/health")
       .then(function (data) {
         if (!data) return;
-        if (data.status === "ok" || data.status === "healthy" || data.ready) {
-          S.health = "Model ready";
-        } else if (data.status === "warming" || data.warming) {
-          S.health = "Model warming up";
-        } else {
-          S.health = "Worker offline";
-        }
+        var h = deriveHealthStatus(data);
+        S.health = h.text;
+        S.healthCls = h.cls;
         emit();
       })
       .catch(function () {
@@ -1331,6 +1352,7 @@
     getHistory: getHistory,
     fetchHardwareStatus: fetchHardwareStatus,
     fetchHealth: fetchHealth,
+    deriveHealthStatus: deriveHealthStatus,
     STAGE_TO_GATE: STAGE_TO_GATE,
     GATE_NAMES: GATE_NAMES,
     GATE_HINTS: GATE_HINTS

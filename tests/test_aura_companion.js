@@ -547,6 +547,8 @@ while ((match = ruleRegex.exec(cleanCss)) !== null) {
       trimmed.startsWith(".as-pod") ||
       trimmed.startsWith(".as-launch") ||
       trimmed.startsWith("body.aura-stage-open") ||
+      trimmed.startsWith("body:has(#view-voice)") ||
+      trimmed.startsWith("#view-voice") ||
       trimmed.startsWith(':root[data-theme="light"]'),
       "Selector '" + trimmed + "' must be scoped under .as-root, .as-pod, or .as-launch"
     );
@@ -567,6 +569,65 @@ AuraStage.closeHistoryDrawer();
 assert.strictEqual(stageDrawer.hidden, true, "Drawer is hidden on close");
 assert.strictEqual(stageDrawerBackdrop.hidden, true, "Backdrop is hidden on close");
 console.log("Suite 10 PASSED: history drawer open/close verified");
+
+// -----------------------------------------------------------------------------
+// SUITE 11: Health Status Derivation (4 cases)
+// -----------------------------------------------------------------------------
+console.log("\n[SUITE 11: Health Status Derivation]");
+
+// Case 1: Simulation mode
+const case1Data = {
+  ollama: { ok: true, status: "ready" },
+  worker: { alive: true },
+  hardware_mode: "virtual",
+  hardware_status: "virtual",
+  device: { transport: "virtual" },
+  environment: "smart_home"
+};
+const case1Res = AuraCore.deriveHealthStatus(case1Data);
+assert.strictEqual(case1Res.text, "Simulation mode", "Case 1: Simulation mode");
+assert.strictEqual(case1Res.cls, "is-neutral", "Case 1 class: is-neutral");
+
+// Case 2: Hardware mode & worker heartbeat is stale
+const case2Data = {
+  ollama: { ok: true, status: "ready" },
+  worker: { alive: false },
+  hardware_mode: "usb",
+  hardware_status: "connected",
+  device: { transport: "usb" },
+  environment: "smart_home"
+};
+const case2Res = AuraCore.deriveHealthStatus(case2Data);
+assert.strictEqual(case2Res.text, "Worker offline", "Case 2: Worker offline");
+assert.strictEqual(case2Res.cls, "is-amber", "Case 2 class: is-amber");
+
+// Case 3: Model (Ollama) is down
+const case3Data = {
+  ollama: { ok: false, status: "down" },
+  worker: { alive: true },
+  hardware_mode: "virtual",
+  hardware_status: "virtual",
+  device: { transport: "virtual" },
+  environment: "smart_home"
+};
+const case3Res = AuraCore.deriveHealthStatus(case3Data);
+assert.strictEqual(case3Res.text, "Model offline", "Case 3: Model offline");
+assert.strictEqual(case3Res.cls, "is-amber", "Case 3 class: is-amber");
+
+// Case 4: Hardware mode, all fine
+const case4Data = {
+  ollama: { ok: true, status: "ready" },
+  worker: { alive: true },
+  hardware_mode: "usb",
+  hardware_status: "connected",
+  device: { transport: "usb" },
+  environment: "smart_home"
+};
+const case4Res = AuraCore.deriveHealthStatus(case4Data);
+assert.strictEqual(case4Res.text, "Model ready", "Case 4: Model ready");
+assert.strictEqual(case4Res.cls, "is-ok", "Case 4 class: is-ok");
+
+console.log("Suite 11 PASSED: all 4 health status cases verified");
 
 console.log("\n=== ALL AURA COMPANION & CORE TESTS PASSED SUCCESSFULLY! ===");
 process.exit(0);
