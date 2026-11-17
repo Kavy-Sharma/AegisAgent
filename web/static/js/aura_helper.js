@@ -53,9 +53,12 @@
     dom.podPv = $("aura-pod-pv");
     dom.podAppr = $("aura-pod-appr");
     dom.podChips = $("aura-pod-chips");
+    dom.podControls = $("aura-pod-controls");
+    dom.podTypeBtn = $("aura-pod-type-btn");
     dom.podForm = $("aura-pod-form");
     dom.podMic = $("aura-pod-mic");
     dom.podInp = $("aura-pod-inp");
+    dom.podCharCount = $("aura-pod-char-count");
     dom.podSend = $("aura-pod-send");
   }
 
@@ -275,7 +278,7 @@
 
       // Subtitles
       if (dom.podYou) dom.podYou.textContent = state.you || "";
-      if (dom.podSaid) dom.podSaid.textContent = state.said || "";
+      if (dom.podSaid) dom.podSaid.textContent = state.said || "All 9 gates standby";
 
       // 9-Segment Progress Bar
       if (dom.podPg) {
@@ -347,6 +350,44 @@
       });
     }
 
+    function updatePodCharCount() {
+      if (dom.podCharCount && dom.podInp) {
+        var len = dom.podInp.value ? dom.podInp.value.length : 0;
+        dom.podCharCount.textContent = len.toLocaleString() + " / 10,000";
+      }
+    }
+
+    if (dom.podInp) {
+      dom.podInp.addEventListener("input", updatePodCharCount);
+      dom.podInp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (dom.podForm) {
+            dom.podForm.requestSubmit ? dom.podForm.requestSubmit() : AuraCore.send(dom.podInp.value.trim());
+          }
+        } else if (e.key === "Escape") {
+          if (dom.podForm && !dom.podForm.hidden) {
+            dom.podForm.hidden = true;
+            dom.podForm.classList.add("is-hidden");
+          }
+        }
+      });
+    }
+
+    if (dom.podTypeBtn) {
+      dom.podTypeBtn.addEventListener("click", function () {
+        if (!dom.podForm) return;
+        var willOpen = dom.podForm.hidden;
+        dom.podForm.hidden = !willOpen;
+        dom.podForm.classList.toggle("is-hidden", !willOpen);
+        if (willOpen && dom.podInp) {
+          setTimeout(function () {
+            try { dom.podInp.focus(); } catch (e) {}
+          }, 50);
+        }
+      });
+    }
+
     if (dom.podForm) {
       dom.podForm.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -354,6 +395,7 @@
         var val = dom.podInp.value.trim();
         if (!val) return;
         dom.podInp.value = "";
+        updatePodCharCount();
         AuraCore.send(val);
       });
     }

@@ -269,6 +269,17 @@
   </div>
   {% endif %}
 
+  <!-- Session Changed Modal -->
+  <div class="aegis-modal-backdrop" id="session-changed-modal" role="alertdialog" aria-modal="true" aria-labelledby="session-changed-title" hidden>
+    <div class="panel aegis-modal-card">
+      <h3 id="session-changed-title">Session Changed</h3>
+      <p id="session-changed-desc">Your session changed in another tab. Please log in again.</p>
+      <div class="aegis-modal-actions">
+        <a href="/login" class="btn primary" id="session-changed-modal-btn">Log in again</a>
+      </div>
+    </div>
+  </div>
+
   {% if session.get('username') and active_page != 'voice' and request.path != '/voice' %}
   <!-- Aura Launcher (92px round button with dotface) -->
   <button type="button" class="as-launch" id="aura-launcher" aria-label="Open Aura" aria-expanded="false" aria-controls="aura-pod">
@@ -393,10 +404,9 @@
       <span class="as-mood"><i class="as-mood-dot"></i><span class="as-mood-text" id="aura-pod-mood">Calm</span></span>
     </div>
 
-    <!-- Two Subtitle Lines -->
+    <!-- Single Status Line -->
     <div class="as-psay">
-      <div class="as-you" id="aura-pod-you"></div>
-      <div class="as-said" id="aura-pod-said"></div>
+      <div class="as-said" id="aura-pod-said">All 9 gates standby</div>
     </div>
 
     <!-- 9-Segment Progress Bar -->
@@ -420,18 +430,25 @@
       <button type="button" class="as-chip" data-go="My status">My status</button>
     </div>
 
-    <!-- Input Row -->
-    <form class="as-pfield" id="aura-pod-form">
+    <!-- Compact Controls (Mic + Type button; text field hidden until Type pressed) -->
+    <div class="as-pcontrols" id="aura-pod-controls">
       <button type="button" class="as-mic" id="aura-pod-mic" aria-label="Talk to Aura" title="Click to speak">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0"/><path d="M12 18.5v3"/><path d="M9 21.5h6"/></svg>
         <span class="as-wave"><i></i><i></i><i></i><i></i><i></i></span>
       </button>
-      <div class="as-field">
-        <input type="text" id="aura-pod-inp" autocomplete="off" placeholder="Ask Aura, or tell her what to do..." aria-label="Message">
-        <button class="as-send" id="aura-pod-send" aria-label="Send message" type="submit">
-          <svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
-        </button>
+      <button type="button" class="as-type-btn as-pill" id="aura-pod-type-btn" aria-label="Type message" title="Type a command">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="6" y1="12" x2="6.01" y2="12"/><line x1="18" y1="12" x2="18.01" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+        <span>Type</span>
+      </button>
+    </div>
+    <form class="as-pfield is-hidden" id="aura-pod-form" hidden>
+      <div class="as-field-input-wrap">
+        <textarea id="aura-pod-inp" rows="1" maxlength="10000" autocomplete="off" placeholder="Ask Aura, or tell her what to do..." aria-label="Message"></textarea>
+        <span class="as-char-count" id="aura-pod-char-count">0 / 10,000</span>
       </div>
+      <button class="as-send" id="aura-pod-send" aria-label="Send message" type="submit">
+        <svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
+      </button>
     </form>
   </section>
   {% endif %}

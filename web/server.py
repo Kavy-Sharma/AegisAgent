@@ -320,41 +320,41 @@ def create_app() -> Flask:
 
 
         if request.method == "POST":
-
             username = (request.form.get("username") or "").strip()
-
             password = request.form.get("password") or ""
 
-
-
-
-
-
+            # Check if username is actively locked out (show friendly minutes notice even if correct password is provided)
+            import math
+            users_data = security.auth._load_data()
+            lockout_info = users_data.get("lockouts", {}).get(username, {})
+            locked_until = float(lockout_info.get("locked_until", 0.0))
+            now = time.time()
+            if locked_until > now:
+                remaining_minutes = max(1, math.ceil((locked_until - now) / 60.0))
+                error_msg = f"Too many attempts. Try again in {remaining_minutes} minute{'s' if remaining_minutes != 1 else ''}."
+                return render_template("login.html", error=error_msg, expired=False), 401
 
             success, res = security.auth.verify_login(username, password)
-
             if success:
-
                 session.clear()
-
                 session.permanent = True
-
                 session["username"] = username
-
                 session["role"] = res
-
                 session["real_role"] = res
-
                 session["last_activity"] = time.time()
-
                 session["csrf_token"] = secrets.token_hex(32)
-
                 session["console_session_id"] = "sess_" + secrets.token_hex(8)
-
                 return redirect(url_for("overview"))
-
             else:
-
+                # Check if this attempt just triggered a new lockout
+                users_data = security.auth._load_data()
+                lockout_info = users_data.get("lockouts", {}).get(username, {})
+                locked_until = float(lockout_info.get("locked_until", 0.0))
+                now = time.time()
+                if locked_until > now:
+                    remaining_minutes = max(1, math.ceil((locked_until - now) / 60.0))
+                    error_msg = f"Too many attempts. Try again in {remaining_minutes} minute{'s' if remaining_minutes != 1 else ''}."
+                    return render_template("login.html", error=error_msg, expired=False), 401
                 return render_template("login.html", error=res, expired=False), 401
 
 

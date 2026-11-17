@@ -238,7 +238,10 @@
     if (!text || isTurnRunning || isAccountLocked) return;
 
     var askInput = document.getElementById("ask");
-    if (askInput) askInput.value = "";
+    if (askInput) {
+      askInput.value = "";
+      updateCharCount();
+    }
 
     stageLabels = resolveStageLabels();
     setTurnRunning(true);
@@ -566,6 +569,14 @@
             }
           }
         } catch (pollErr) {
+          if (pollErr && (pollErr.status === 401 || pollErr.session_changed)) {
+            stopTimers();
+            settled = true;
+            if (typeof api !== "undefined" && api.showSessionChangedModal) {
+              api.showSessionChangedModal("Your session changed in another tab. Please log in again.");
+            }
+            return;
+          }
           consecutivePollErrors++;
           console.warn("Poll error:", pollErr);
           if (consecutivePollErrors >= 12) {
@@ -609,16 +620,39 @@
     });
   }
 
+  function updateCharCount() {
+    var askInput = document.getElementById("ask");
+    var charCount = document.getElementById("console-char-count");
+    if (!askInput || !charCount) return;
+    var len = askInput.value ? askInput.value.length : 0;
+    charCount.textContent = len.toLocaleString() + " / 10,000";
+  }
+
   function initForm() {
     var form = document.getElementById("console-form");
     var askInput = document.getElementById("ask");
     if (!form || !askInput) return;
+
+    askInput.addEventListener("input", updateCharCount);
+    askInput.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.shiftKey) {
+        ev.preventDefault();
+        if (isAccountLocked || isTurnRunning) return;
+        if (form.requestSubmit) {
+          form.requestSubmit();
+        } else {
+          handleSend(askInput.value);
+        }
+      }
+    });
 
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       if (isAccountLocked || isTurnRunning) return;
       handleSend(askInput.value);
     });
+
+    updateCharCount();
   }
 
   function initNewSessionButton() {

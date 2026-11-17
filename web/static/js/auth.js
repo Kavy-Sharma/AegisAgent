@@ -17,14 +17,24 @@
     initLockoutTimer();
   }
 
-  // Allows standard credential autofill so both username and password fill together on click
+  // Readonly-until-focus trick so Chrome does not fill on page load; saved credentials only offered on click/focus
   function initCredentialInputs() {
     var userField = document.getElementById("username");
     var passField = document.getElementById("password");
     if (!userField || !passField) return;
 
-    userField.removeAttribute("readonly");
-    passField.removeAttribute("readonly");
+    function unlockField(el) {
+      function onUnlock() {
+        el.removeAttribute("readonly");
+      }
+      el.addEventListener("focus", onUnlock);
+      el.addEventListener("click", onUnlock);
+      el.addEventListener("mousedown", onUnlock);
+      el.addEventListener("touchstart", onUnlock);
+    }
+
+    unlockField(userField);
+    unlockField(passField);
   }
 
   function initPasswordToggle() {
@@ -66,12 +76,11 @@
     var alertTextEl = alertEl.querySelector(".auth-alert-text");
     if (!alertTextEl) return;
 
-    var match = alertTextEl.textContent.match(/Try again in (\d+) seconds/i);
-    if (!match) return;
+    var minMatch = alertTextEl.textContent.match(/Try again in (\d+) minute/i);
+    var secMatch = alertTextEl.textContent.match(/Try again in (\d+) second/i);
+    if (!minMatch && !secMatch) return;
 
-    var secondsRemaining = parseInt(match[1], 10);
-    var submitBtn = document.getElementById("login-submit-btn");
-    if (submitBtn) submitBtn.disabled = true;
+    var secondsRemaining = minMatch ? (parseInt(minMatch[1], 10) * 60) : parseInt(secMatch[1], 10);
 
     var timer = setInterval(function () {
       secondsRemaining -= 1;
@@ -79,9 +88,15 @@
         clearInterval(timer);
         alertTextEl.textContent = "Lockout window has expired. You may attempt to sign in again.";
         alertEl.className = "auth-alert alert-ok";
-        if (submitBtn) submitBtn.disabled = false;
       } else {
-        alertTextEl.textContent = "Account is locked. Try again in " + secondsRemaining + " seconds.";
+        var mins = Math.ceil(secondsRemaining / 60);
+        if (mins > 1) {
+          alertTextEl.textContent = "Too many attempts. Try again in " + mins + " minutes.";
+        } else if (secondsRemaining > 60) {
+          alertTextEl.textContent = "Too many attempts. Try again in 1 minute.";
+        } else {
+          alertTextEl.textContent = "Too many attempts. Try again in " + secondsRemaining + " seconds.";
+        }
       }
     }, 1000);
   }

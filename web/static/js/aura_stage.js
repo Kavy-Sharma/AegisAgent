@@ -84,6 +84,7 @@
     dom.historyBtn = $("aura-stage-history-btn");
     dom.backBtn = $("aura-back");
     dom.home = $("aura-stage-home");
+    dom.homeTitle = $("aura-stage-htitle");
     dom.apCard = $("aura-stage-apcard");
     dom.appr = $("aura-stage-appr");
     dom.ring = $("aura-stage-ring");
@@ -107,6 +108,7 @@
     dom.typeBtn = $("aura-stage-type-btn");
     dom.form = $("aura-stage-form");
     dom.inp = $("aura-stage-inp");
+    dom.charCount = $("aura-stage-char-count");
     dom.send = $("aura-stage-send");
     dom.len = $("aura-stage-len");
     dom.lhi = $("aura-stage-lhi");
@@ -402,21 +404,74 @@
   /* --------------------------------------------------------------------------
      Virtual Home Rendering
      -------------------------------------------------------------------------- */
-  function renderHome(home) {
-    if (!home || !homeTiles.light) return;
+  function renderHome(state) {
+    if (!dom.home) return;
 
-    homeTiles.light.val.textContent = home.light ? "On" : "Off";
-    homeTiles.light.tile.classList.toggle("as-on", Boolean(home.light));
+    if (dom.homeTitle) {
+      dom.homeTitle.textContent = state.homeTitle || "Virtual Home (simulation)";
+    }
 
-    var isDoorUnlocked = String(home.door || "").toLowerCase() === "unlocked";
-    homeTiles.door.val.textContent = home.door || "Locked";
-    homeTiles.door.tile.classList.toggle("as-hot", isDoorUnlocked);
+    var hwState = (state && state.hardwareState) || (state && state.home) || {};
 
-    var isAlarmRinging = Boolean(home.alarm) || String(home.alarm || "").toLowerCase() === "ringing";
-    homeTiles.alarm.val.textContent = isAlarmRinging ? "Ringing" : "Quiet";
-    homeTiles.alarm.tile.classList.toggle("as-hot", isAlarmRinging);
+    var ignoredKeys = {
+      adapter: true,
+      updated_at: true,
+      last_command: true,
+      light_on: true,
+      door_locked: true,
+      alarm_on: true,
+      alert_blocked_active: true
+    };
 
-    homeTiles.temp.val.textContent = home.temp || "28 °C";
+    var rawKeys = Object.keys(hwState).filter(function (k) {
+      return !ignoredKeys[k];
+    });
+
+    if (rawKeys.length === 0) {
+      rawKeys = ["light", "door", "alarm", "temperature"];
+    }
+
+    dom.home.textContent = "";
+    rawKeys.forEach(function (k) {
+      var rawVal = hwState[k];
+      var valText = "-";
+      var isHot = false;
+      var isOn = false;
+
+      if (rawVal !== undefined && rawVal !== null && rawVal !== "") {
+        if (typeof rawVal === "boolean") {
+          valText = rawVal ? "On" : "Off";
+          isOn = rawVal;
+        } else {
+          var s = String(rawVal);
+          valText = s.charAt(0).toUpperCase() + s.slice(1);
+          var lower = s.toLowerCase();
+          if (k === "light" && (lower === "on" || lower === "true")) {
+            isOn = true;
+          } else if (k === "door" && lower === "unlocked") {
+            isHot = true;
+          } else if (k === "alarm" && (lower === "ringing" || lower === "on" || lower === "true")) {
+            isHot = true;
+          }
+        }
+      }
+
+      var tile = document.createElement("div");
+      tile.className = "as-tile";
+      if (isOn) tile.classList.add("as-on");
+      if (isHot) tile.classList.add("as-hot");
+
+      var label = document.createElement("small");
+      var prettyName = k.replace(/_/g, " ");
+      label.textContent = prettyName.charAt(0).toUpperCase() + prettyName.slice(1);
+
+      var b = document.createElement("b");
+      b.textContent = valText;
+
+      tile.appendChild(label);
+      tile.appendChild(b);
+      dom.home.appendChild(tile);
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -670,7 +725,7 @@
     renderNote(state.note, state.locked);
 
     // 9. Virtual Home
-    renderHome(state.home);
+    renderHome(state);
 
     // 10. Approvals
     renderApprovals(state);
@@ -725,6 +780,27 @@
      Event Wiring
      -------------------------------------------------------------------------- */
   function wireEvents() {
+    function updateStageCharCount() {
+      if (dom.charCount && dom.inp) {
+        var len = dom.inp.value ? dom.inp.value.length : 0;
+        dom.charCount.textContent = len.toLocaleString() + " / 10,000";
+      }
+    }
+
+    if (dom.inp) {
+      dom.inp.addEventListener("input", updateStageCharCount);
+      dom.inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (dom.form) {
+            dom.form.requestSubmit ? dom.form.requestSubmit() : AuraCore.send((dom.inp.value || "").trim());
+          }
+        } else if (e.key === "Escape") {
+          closeTypeField();
+        }
+      });
+    }
+
     if (dom.form) {
       dom.form.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -732,6 +808,7 @@
         var val = dom.inp.value.trim();
         if (!val) return;
         dom.inp.value = "";
+        updateStageCharCount();
         AuraCore.send(val);
       });
     }
@@ -742,14 +819,6 @@
           closeTypeField();
         } else {
           openTypeField();
-        }
-      });
-    }
-
-    if (dom.inp) {
-      dom.inp.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") {
-          closeTypeField();
         }
       });
     }

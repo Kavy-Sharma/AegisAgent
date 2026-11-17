@@ -229,40 +229,38 @@ def verify_csrf():
     """
 
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
-
         expected = session.get("csrf_token")
+        friendly_msg = "Your session changed in another tab. Please log in again."
+        is_json = request.path.startswith("/api/") or "application/json" in (request.headers.get("Accept") or "") or request.is_json
 
         if not expected or not isinstance(expected, str):
-
-            return jsonify({"error": "CSRF verification failed: missing session token"}), 403
-
-
+            if is_json:
+                return jsonify({"error": f"CSRF verification failed: {friendly_msg}", "session_changed": True, "login_url": "/login"}), 403
+            from flask import render_template
+            return render_template("session_changed.html", message=friendly_msg), 403
 
         provided = request.headers.get("X-CSRF-Token") or request.headers.get("X-CSRFToken")
-
         if not provided and request.form:
-
             provided = request.form.get("csrf_token")
 
-
-
         if not provided or not isinstance(provided, str):
-
-            return jsonify({"error": "CSRF verification failed: invalid token"}), 403
-
-
+            if is_json:
+                return jsonify({"error": f"CSRF verification failed: {friendly_msg}", "session_changed": True, "login_url": "/login"}), 403
+            from flask import render_template
+            return render_template("session_changed.html", message=friendly_msg), 403
 
         # Non-ASCII CSRF defense: guard compare_digest against encoding errors
-
         try:
-
             if not hmac.compare_digest(provided.strip(), expected.strip()):
-
-                return jsonify({"error": "CSRF verification failed: invalid token"}), 403
-
+                if is_json:
+                    return jsonify({"error": f"CSRF verification failed: {friendly_msg}", "session_changed": True, "login_url": "/login"}), 403
+                from flask import render_template
+                return render_template("session_changed.html", message=friendly_msg), 403
         except Exception:
-
-            return jsonify({"error": "CSRF verification failed: invalid token"}), 403
+            if is_json:
+                return jsonify({"error": f"CSRF verification failed: {friendly_msg}", "session_changed": True, "login_url": "/login"}), 403
+            from flask import render_template
+            return render_template("session_changed.html", message=friendly_msg), 403
 
 
 

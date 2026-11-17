@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session Changed — AegisAgent</title>
+  <script src="/static/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/static/css/aegis-ui.css">
+</head>
+<body>
+  <div class="login-layout">
+    <div class="login-form-col">
+      <div class="login-card-inner">
+        <div>
+          <a class="brand" href="/" aria-label="AegisAgent home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/><path d="M8.5 12l2.5 2.5L16 9"/></svg>
+            Aegis<b>Agent</b>
+          </a>
+          <h2>Session Changed</h2>
+          <p class="login-subtitle">Security checkpoint notice.</p>
+        </div>
+
+        <div class="auth-alert warn" role="alert">
+          <span class="auth-alert-text" id="session-changed-text">{{ message or "Your session changed in another tab. Please log in again." }}</span>
+        </div>
+
+        <div>
+          <a href="/login" class="btn primary full-width" id="session-changed-login-btn">Log in again</a>
+        </div>
+
+        <p class="login-footer">AegisAgent Security Gateway</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

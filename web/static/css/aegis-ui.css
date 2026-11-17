@@ -775,10 +775,19 @@ body:has(#view-console) main {
 .bar { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: calc(var(--p, 1) * 100%); background: var(--wait); transition: width 1s linear; }
 .suggest { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
-.compose { display: flex; gap: 10px; position: sticky; bottom: 0; z-index: 20; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-.compose input { flex: 1; min-width: 0; border: 0; background: none; padding: 0 10px; font: inherit; color: var(--ink); outline: none; }
+.compose { display: flex; gap: 10px; position: sticky; bottom: 0; z-index: 20; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow); align-items: flex-end; }
+.compose-input-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.compose input, .compose textarea { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 10px; font: inherit; color: var(--ink); outline: none; }
+.compose textarea { resize: none; field-sizing: content; min-height: 24px; max-height: 140px; overflow-y: auto; line-height: 1.4; }
 .compose:focus-within { border-color: var(--accent); }
-.compose input::placeholder { color: var(--ink-3); }
+.compose input::placeholder, .compose textarea::placeholder { color: var(--ink-3); }
+.compose .char-count { align-self: flex-end; font-size: 0.72rem; color: var(--ink-3); padding: 0 10px 2px; user-select: none; line-height: 1; }
+
+/* ---------- session changed modal ---------- */
+.aegis-modal-backdrop { position: fixed; inset: 0; background: rgba(4, 8, 16, 0.75); backdrop-filter: blur(4px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.aegis-modal-backdrop[hidden] { display: none !important; }
+.aegis-modal-card { max-width: 440px; width: 100%; padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line-strong); }
+.aegis-modal-actions { display: flex; justify-content: center; gap: 12px; margin-top: 8px; }
 
 /* ---------- audit ---------- */
 .audit-chain-explain {
@@ -2524,12 +2533,11 @@ body:has(.aura-stage-page-mode) {
 /* Page Mode (/voice) Container */
 #view-voice,
 .view-voice {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  z-index: 60;
-  background: #060b16;
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - 61px);
+  z-index: 1;
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   overflow: hidden;

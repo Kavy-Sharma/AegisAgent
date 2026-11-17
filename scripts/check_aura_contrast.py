@@ -88,7 +88,9 @@ def run_contrast_check():
                 page.wait_for_load_state("domcontentloaded")
                 time.sleep(0.3)
                 if page.locator('input[name="username"]').count() > 0:
+                    page.click('input[name="username"]')
                     page.fill('input[name="username"]', "admin")
+                    page.click('input[name="password"]')
                     page.fill('input[name="password"]', "kavy100504")
                     page.click('button[type="submit"]')
                     page.wait_for_load_state("domcontentloaded")

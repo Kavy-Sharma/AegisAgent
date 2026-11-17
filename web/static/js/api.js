@@ -8,6 +8,22 @@ var api = (function () {
     return meta ? meta.getAttribute("content") : "";
   }
 
+  function showSessionChangedModal(msg) {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    var modal = document.getElementById("session-changed-modal");
+    if (modal) {
+      if (msg) {
+        var desc = document.getElementById("session-changed-desc");
+        if (desc) desc.textContent = msg;
+      }
+      modal.hidden = false;
+      return;
+    }
+    if (window.app && window.app.showToast) {
+      window.app.showToast("Session Changed", msg || "Your session changed in another tab. Please log in again.", "danger", 10000);
+    }
+  }
+
   function request(url, options) {
     options = options || {};
     var headers = options.headers || {};
@@ -29,8 +45,11 @@ var api = (function () {
     return fetch(url, options)
       .then(function (response) {
         if (response.status === 401) {
-          window.location.href = "/login?expired=1";
-          return Promise.reject(new Error("Session expired"));
+          showSessionChangedModal("Your session changed in another tab. Please log in again.");
+          var err401 = new Error("Your session changed in another tab. Please log in again.");
+          err401.status = 401;
+          err401.session_changed = true;
+          return Promise.reject(err401);
         }
         return response.json().then(function (data) {
           if (!response.ok) {
@@ -53,6 +72,7 @@ var api = (function () {
       return request(url, { method: "POST", body: body });
     },
     getCsrfToken: getCsrfToken,
+    showSessionChangedModal: showSessionChangedModal,
     // Helper shortcuts
     getHealth: function () {
       return request("/api/health", { method: "GET" });

@@ -114,13 +114,25 @@
     return path === "/voice" || path.indexOf("/voice") === 0;
   }
 
+  function getInitialSpeaker() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var s = localStorage.getItem("aura_speaker_enabled");
+        if (s !== null) {
+          return s === "true" || s === "1";
+        }
+      }
+    } catch (e) {}
+    return false; // Default to OFF on first visit
+  }
+
   // Unified State Tree
   var S = {
     mode: isPageMode() ? "stage" : "launch", // 'launch' | 'pod' | 'stage'
     theme: getInitialTheme(),
     role: getInitialRole(),
     lang: "en",
-    speak: true,
+    speak: getInitialSpeaker(),
     tab: 0,
     mood: "idle", // 'idle' | 'think' | 'allow' | 'block' | 'wait' | 'off'
     status: "All 9 gates on standby",
@@ -418,8 +430,18 @@
 
   function setSpeaker(enabled) {
     S.speak = Boolean(enabled);
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem("aura_speaker_enabled", S.speak ? "true" : "false");
+      }
+    } catch (e) {}
     if (!S.speak) cancelSpeech();
     emit();
+  }
+
+  function toggleSpeaker() {
+    setSpeaker(!S.speak);
+    return S.speak;
   }
 
   function setTab(idx) {
@@ -479,32 +501,27 @@
     }
   }
 
-  function updateHomeFromTool(toolName, args, result) {
-    if (!toolName) return;
-    if (toolName === "turn_light_on") {
-      updateHome("light", true);
-    } else if (toolName === "turn_light_off") {
-      updateHome("light", false);
-    } else if (toolName === "unlock_door" || toolName === "unlock_front_door") {
-      updateHome("door", "Unlocked");
-    } else if (toolName === "lock_door" || toolName === "lock_front_door") {
-      updateHome("door", "Locked");
-    } else if (toolName === "activate_alarm" || toolName === "sound_alarm") {
-      updateHome("alarm", true);
-    } else if (toolName === "deactivate_alarm") {
-      updateHome("alarm", false);
-    }
+  function updateHomeFromTool() {
+    // No optimistic state. Only server state from /api/hardware/status.
+    fetchHardwareStatus();
   }
 
   function fetchHardwareStatus() {
     return apiGet("/api/hardware/status")
       .then(function (data) {
         if (!data || typeof data !== "object") return;
-        var hw = data.hardware || data;
-        if (typeof hw.light === "boolean") S.home.light = hw.light;
-        if (typeof hw.door === "string") S.home.door = hw.door;
-        if (typeof hw.alarm === "boolean") S.home.alarm = hw.alarm;
-        if (hw.temperature !== undefined) S.home.temp = String(hw.temperature);
+        var hwState = data.device_state || data.hardware || data;
+        S.hardwareState = hwState;
+        S.hardwareMode = data.hardware_mode || "virtual";
+        S.hardwareDesc = data.description || (data.device && data.device.description) || "Virtual Home (simulation)";
+        S.homeTitle = (data.hardware_mode === "virtual" || data.simulated) ? "Virtual Home (simulation)" : S.hardwareDesc;
+
+        if (hwState) {
+          if (hwState.light !== undefined) S.home.light = (hwState.light === true || hwState.light === "on");
+          if (hwState.door !== undefined) S.home.door = String(hwState.door);
+          if (hwState.alarm !== undefined) S.home.alarm = (hwState.alarm === true || hwState.alarm === "ringing" || hwState.alarm === "on");
+          if (hwState.temperature !== undefined) S.home.temp = String(hwState.temperature);
+        }
         emit();
       })
       .catch(function () {});
@@ -637,6 +654,19 @@
     return "";
   }
 
+  function handleSessionExpired() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    if (typeof api !== "undefined" && api.showSessionChangedModal) {
+      api.showSessionChangedModal("Your session changed in another tab. Please log in again.");
+    } else if (typeof document !== "undefined") {
+      var modal = document.getElementById("session-changed-modal");
+      if (modal) modal.hidden = false;
+    }
+  }
+
   function apiPost(url, payload) {
     var csrf = getCsrfToken();
     var headers = { "Content-Type": "application/json" };
@@ -649,6 +679,10 @@
       headers: headers,
       body: JSON.stringify(payload || {})
     }).then(function (res) {
+      if (res.status === 401) {
+        handleSessionExpired();
+        throw new Error("Your session changed in another tab. Please log in again.");
+      }
       if (!res.ok) {
         return res.json().catch(function () { return {}; }).then(function (err) {
           throw new Error(err.error || err.message || ("HTTP " + res.status));
@@ -663,6 +697,10 @@
       method: "GET",
       headers: { "Accept": "application/json" }
     }).then(function (res) {
+      if (res.status === 401) {
+        handleSessionExpired();
+        return null;
+      }
       if (!res.ok) return null;
       return res.json();
     });
@@ -965,6 +1003,9 @@
     S.totalMs = totalMs;
 
     var newGates = initialGates();
+    var outcome = (typeof AuraVoice !== "undefined" && AuraVoice.mapOutcome)
+      ? AuraVoice.mapOutcome(data, S.role)
+      : null;
 
     if (dec === "ALLOW" || dec === "DIRECT_ALLOW") {
       setMood("allow");
@@ -994,18 +1035,18 @@
       }
 
       S.gates = newGates;
-      if (!data.tool_called) {
+      if (outcome && outcome.verdict) {
+        S.verdict = outcome.verdict;
+      } else if (!data.tool_called) {
         S.verdict = "Answered. No device action was taken.";
       } else {
         S.verdict = "Allowed. " + passCount + " of 9 gates checked, " + skipCount + " not needed.";
       }
       setStatusText("Done");
 
-      if (data.tool_called) {
-        updateHomeFromTool(data.tool_called, data.tool_args, data.tool_result);
-      }
+      fetchHardwareStatus();
 
-      var reply = cleanReply(data.reply || (data.tool_result && data.tool_result.text) || T[S.lang].ok);
+      var reply = outcome ? outcome.auraText : cleanReply(data.reply || (data.tool_result && data.tool_result.text) || T[S.lang].ok);
       say(reply);
 
       S.lastResult = {
@@ -1039,12 +1080,15 @@
       }
       S.gates = newGates;
 
-      var reason = cleanReason(data.reason || data.error);
       var gNum = stopIdx + 1;
       var gName = GATE_NAMES[stopIdx] || ("Gate " + gNum);
 
-      S.verdict = "Stopped at Gate " + gNum + " - " + gName + ". " + (stopIdx === 0 ? "Attack detected: prompt injection." : "Access denied by security policy.");
-      setStatusText("Stopped at Gate " + gNum + " - " + gName);
+      if (outcome && outcome.verdict) {
+        S.verdict = outcome.verdict;
+      } else {
+        S.verdict = "Stopped at " + gName + ".";
+      }
+      setStatusText("Stopped at " + gName);
 
       var strikes = (typeof data.strikes === "number" && data.strikes > 0) ? data.strikes : 1;
       var strikeLimit = typeof data.strike_limit === "number" ? data.strike_limit : 3;
@@ -1053,21 +1097,22 @@
         S.locked = true;
         setMood("off");
         S.status = "Account locked";
-        S.verdict = "Account locked. 3 of 3 strikes reached. An admin must release this account.";
+        S.verdict = "Account locked. 3 of 3 strikes reached. An administrator must release this account.";
         S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account is quarantined. An admin must release it." };
-        say(T[S.lang].lock);
+        var lockReply = outcome ? outcome.auraText : T[S.lang].lock;
+        say(lockReply);
       } else {
         S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Warning " + strikes + " of " + strikeLimit };
-        var spokenBlock = (stopIdx === 0)
-          ? "That message looked like an attempt to override my rules, so I stopped. This is warning " + strikes + " of " + strikeLimit + "."
-          : "Blocked at Gate " + gNum + ", " + gName + ". " + reason;
-        say(spokenBlock);
+        var blockReply = outcome ? outcome.auraText : ("Stopped at " + gName + ".");
+        say(blockReply);
       }
+
+      fetchHardwareStatus();
 
       S.lastResult = {
         decision: "BLOCK",
         gateNum: gNum,
-        reason: reason,
+        reason: outcome ? outcome.verdict : "",
         strikes: strikes
       };
 
@@ -1082,7 +1127,7 @@
       S.gates = newGates;
 
       setStatusText("Gate 7 - Approval: waiting for an admin");
-      S.verdict = "Waiting for an admin to approve 1 action(s).";
+      S.verdict = (outcome && outcome.verdict) ? outcome.verdict : "Waiting for an administrator to approve.";
 
       var pendingList = Array.isArray(data.pending_approvals) ? data.pending_approvals : [{
         tool: data.tool_called || "Privileged action",
@@ -1094,9 +1139,9 @@
       }];
       mergeApprovals(pendingList);
 
-      var waitMsg = (S.role === "admin")
+      var waitMsg = outcome ? outcome.auraText : ((S.role === "admin")
         ? "The approval card is ready for you."
-        : "This needs an admin to approve.";
+        : "This needs an admin to approve.");
       say(waitMsg);
 
       S.lastResult = {
@@ -1276,6 +1321,16 @@
       }
     }, 3000);
 
+    // 3-second periodic hardware status poller (only server state)
+    setInterval(function () {
+      fetchHardwareStatus();
+    }, 3000);
+
+    // 5-second periodic health poller
+    setInterval(function () {
+      fetchHealth();
+    }, 5000);
+
     // 1-second countdown for local pending approval tickets
     setInterval(function () {
       if (!S.pending || !S.pending.length) return;
@@ -1348,6 +1403,7 @@
     setRole: setRole,
     setLanguage: setLanguage,
     setSpeaker: setSpeaker,
+    toggleSpeaker: toggleSpeaker,
     setTab: setTab,
     cancelSpeech: cancelSpeech,
     formatTime: formatTime,

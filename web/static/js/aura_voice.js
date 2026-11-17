@@ -1,30 +1,35 @@
 /* web/static/js/aura_voice.js - Shared voice selection and clean reply utilities */
 (function () {
   var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|Jenny|Aria|Sonia|Mia|Libby|Maisie|Natasha|Clara|Emma|Samantha|Victoria|Karen|Moira|Tessa|Veena|Lekha|Aditi|Ava|Michelle|\bAna\b|Elsie|Hollie|\bFemale\b|\bWoman\b|\bGirl\b)/i;
+  var KNOWN_MALE_REGEX = /(?:Guy|Christopher|Ryan|Eric|Andrew|Brian|Roger|Steffan|David|Mark|George|Madhur|Hemant|\bMale\b|\bMan\b|\bBoy\b)/i;
   var STORAGE_KEY_VOICE = "aegis_aura_voice";
   var cachedVoice = null;
 
+  /**
+   * Voice scoring:
+   * Prefer en-IN / hi-IN Natural/Neural/Online, then any en-IN, then any English.
+   * Never default to a male voice if a female voice exists.
+   */
   function scoreVoice(voice, lang) {
     if (!voice || !voice.name) return -1;
     var name = voice.name;
     var vLang = (voice.lang || "").toLowerCase().replace(/_/g, "-");
     var isHi = (lang === "hi");
 
-    if (KNOWN_FEMALE_REGEX.test(name)) {
-      return -1;
-    }
-
+    var isFemale = KNOWN_FEMALE_REGEX.test(name) || (voice.gender === "female");
+    var isMale = KNOWN_MALE_REGEX.test(name) || (voice.gender === "male");
     var isNatural = /(?:Natural|Neural|Online)/i.test(name);
+    var isEnIn = (vLang.indexOf("en-in") === 0 || /India/i.test(name));
+    var isHindiLang = (vLang.indexOf("hi") === 0 || /Hindi/i.test(name));
 
     if (isHi) {
-      if (vLang.indexOf("hi") !== 0 && !/Hindi/i.test(name)) {
-        return -1;
-      }
-      if (/Madhur/i.test(name)) return isNatural ? 950 : 750;
-      if (/Hemant/i.test(name)) return isNatural ? 900 : 700;
-      if (isNatural) return 500;
-      if (/\bMale\b/i.test(name)) return 200;
-      return 10;
+      if (!isHindiLang) return -1;
+      if (isFemale && isNatural) return 2000;
+      if (isFemale) return 1800;
+      if (!isMale && isNatural) return 1600;
+      if (!isMale) return 1400;
+      if (isNatural) return 1200;
+      return 1000;
     }
 
     // English check
@@ -32,40 +37,22 @@
       return -1;
     }
 
-    // Never pick a voice whose lang starts with en-IN unless no other English voice exists (score 1)
-    if (vLang.indexOf("en-in") === 0) {
-      return 1;
+    if (isEnIn) {
+      if (isFemale && isNatural) return 2000;
+      if (isFemale) return 1800;
+      if (!isMale && isNatural) return 1600;
+      if (!isMale) return 1400;
+      if (isNatural) return 1200;
+      return 1000;
     }
 
-    var isUsOrGb = (vLang.indexOf("en-us") === 0 || vLang.indexOf("en-gb") === 0);
-
-    // Rank high to low: Guy, Christopher, Ryan, Eric, Andrew, Brian, Roger, Steffan (Natural/Online, en-US or en-GB)
-    if (/\bGuy\b/i.test(name)) return (isNatural && isUsOrGb) ? 1000 : (isNatural ? 950 : 890);
-    if (/\bChristopher\b/i.test(name)) return (isNatural && isUsOrGb) ? 990 : (isNatural ? 940 : 880);
-    if (/\bRyan\b/i.test(name)) return (isNatural && isUsOrGb) ? 980 : (isNatural ? 930 : 870);
-    if (/\bEric\b/i.test(name)) return (isNatural && isUsOrGb) ? 970 : (isNatural ? 920 : 860);
-    if (/\bAndrew\b/i.test(name)) return (isNatural && isUsOrGb) ? 960 : (isNatural ? 910 : 850);
-    if (/\bBrian\b/i.test(name)) return (isNatural && isUsOrGb) ? 950 : (isNatural ? 900 : 840);
-    if (/\bRoger\b/i.test(name)) return (isNatural && isUsOrGb) ? 940 : (isNatural ? 890 : 830);
-    if (/\bSteffan\b/i.test(name)) return (isNatural && isUsOrGb) ? 930 : (isNatural ? 880 : 820);
-
-    // Then "Google UK English Male"
-    if (/Google UK English Male/i.test(name)) {
-      return 800;
-    }
-
-    // Then David, Mark, George
-    if (/\bDavid\b/i.test(name)) return isNatural ? 770 : 750;
-    if (/\bMark\b/i.test(name)) return isNatural ? 740 : 720;
-    if (/\bGeorge\b/i.test(name)) return isNatural ? 710 : 690;
-
-    // Then any other male-named English voice
-    if (/\b(?:Male|Daniel|Oliver|Arthur|James|Thomas|William|Michael|Paul|Richard|Charles|Edward|Henry|Jack|Harry|Jacob|Alfie|Noah|Leo|Oscar|Archie|Logan|Lucas|Ethan|Mason|Harrison|Freddie|Isaac|Jameson)\b/i.test(name)) {
-      return isNatural ? 600 : 500;
-    }
-
-    if (isNatural) return 300;
-    return 50;
+    // Other English: female voices strictly outrank male voices
+    if (isFemale && isNatural) return 800;
+    if (isFemale) return 600;
+    if (!isMale && isNatural) return 400;
+    if (!isMale) return 300;
+    if (isNatural) return 200;
+    return 100;
   }
 
   function getSavedVoiceName() {
@@ -130,12 +117,21 @@
       .replace(/[\*\_`~]/g, "")
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/\(via\s+[^)]+\)/gi, "")
-      .replace(/\bGate\s*\d+:?\s*/gi, "")
+      .replace(/\bGate\s*\d+\s*(?:[-–:]\s*)?/gi, "")
       .replace(/^Request blocked by policy:\s*/i, "")
       .replace(/^Blocked by policy:\s*/i, "")
       .replace(/_/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function formatNaturalUnits(text) {
+    if (!text) return "";
+    var s = String(text);
+    s = s.replace(/\b([0-9]+(?:\.[0-9]+)?)\s*°?\s*C\b/g, "$1 degrees Celsius");
+    s = s.replace(/([0-9]+(?:\.[0-9]+)?)\s*%/g, "$1 percent");
+    s = s.replace(/\bGate\s*\d+\s*(?:[-–:]\s*)?/gi, "");
+    return s.trim();
   }
 
   function cleanChatReply(text, isHindi) {
@@ -166,16 +162,174 @@
     return cleanSpokenText(result);
   }
 
+  function cleanHumanizedText(s) {
+    if (!s) return "";
+    return String(s)
+      .replace(/\bGate\s*\d+\s*(?:[-–:]\s*)?/gi, "")
+      .replace(/[A-Za-z]:\\[^"'\s\n\r<>,;]+/g, "")
+      .replace(/(?:\/(?:home|Users|tmp|var|etc|usr|bin|opt|private))\/[^"'\s\n\r<>,;]+/g, "")
+      .replace(/\bOpen-Meteo\b/gi, "weather service")
+      .replace(/\bError executing tool\s*\w*:\s*/gi, "")
+      .replace(/\bBlocked at\s*/gi, "Stopped at ")
+      .trim();
+  }
+
+  /* --------------------------------------------------------------------------
+     Unified Outcome Templates & Shared Mapper
+     -------------------------------------------------------------------------- */
+  var OUTCOME_TEMPLATES = {
+    tool_allowed: function (data) {
+      var tool = data.tool_called || "";
+      var reply = data.reply || "";
+      if (tool.indexOf("temperature") !== -1 || reply.indexOf("°C") !== -1 || reply.indexOf(" C") !== -1) {
+        return formatNaturalUnits(cleanChatReply(reply));
+      }
+      if (tool === "light_on") return "The light is turned on.";
+      if (tool === "light_off") return "The light is turned off.";
+      if (tool === "unlock_door") return "The front door is unlocked.";
+      if (tool === "sound_alarm") return "The alarm is sounding.";
+      if (tool === "read_note") return "Here is what the note says: " + cleanChatReply(reply);
+      if (reply) return cleanChatReply(reply);
+      return "Action completed successfully.";
+    },
+    conversational_allowed: function (data) {
+      return cleanChatReply(data.reply || "Done.");
+    },
+    blocked_detection: function (data) {
+      var strikes = data.strikes || 1;
+      var limit = data.strike_limit || 3;
+      if (strikes >= limit || data.locked || (data.error && data.error.indexOf("QUARANTINED") !== -1)) {
+        return "Your account is currently quarantined. An administrator must release it.";
+      }
+      return "That message looked like an attempt to override my security rules, so I stopped. This is warning " + strikes + " of " + limit + ".";
+    },
+    blocked_intent: function () {
+      return "That action is not supported or does not match what you asked.";
+    },
+    blocked_model: function () {
+      return "The request could not be safely processed by the AI model.";
+    },
+    blocked_role: function () {
+      return "You do not have permission to perform that action.";
+    },
+    blocked_parameters: function () {
+      return "The requested settings are outside safe operating limits.";
+    },
+    blocked_rate_limit: function () {
+      return "Too many requests were sent in a short time. Please wait a moment.";
+    },
+    waiting_approval: function (data) {
+      return (data.role === "admin") ? "The approval card is ready for you." : "This needs an admin to approve.";
+    },
+    approved: function () {
+      return "The action was approved by an administrator and executed.";
+    },
+    denied: function () {
+      return "Denied by a human operator. Nothing was sent to the device.";
+    },
+    expired: function () {
+      return "The approval request timed out. Nothing was sent to the device.";
+    },
+    error: function () {
+      return "There was an issue communicating with the smart home device.";
+    },
+    locked: function () {
+      return "Your account is currently quarantined. An administrator must release it.";
+    },
+    offline: function () {
+      return "The system is currently operating in simulation mode.";
+    }
+  };
+
+  var VERDICT_TEMPLATES = {
+    tool_allowed: function () { return "Allowed. Action completed successfully."; },
+    conversational_allowed: function () { return "Answered conversationally. No device action was taken."; },
+    blocked_detection: function (data) {
+      var strikes = data.strikes || 1;
+      var limit = data.strike_limit || 3;
+      if (strikes >= limit || data.locked) {
+        return "Account quarantined. 3 of 3 strikes reached. An administrator must release this account.";
+      }
+      return "Stopped at Detection. Prompt injection attempt flagged (warning " + strikes + " of " + limit + ").";
+    },
+    blocked_intent: function () { return "Stopped at Intent lock. Requested action is out of scope."; },
+    blocked_model: function () { return "Stopped at Model. The AI response did not pass sanity checks."; },
+    blocked_role: function () { return "Stopped at Role permissions. Action restricted for this account."; },
+    blocked_parameters: function () { return "Stopped at Parameter bounds. Value exceeds safe operating range."; },
+    blocked_rate_limit: function () { return "Stopped at Rate limit. Request quota exceeded. Please wait a moment."; },
+    waiting_approval: function (data) {
+      var n = (data.pending && data.pending.length) || 1;
+      return "Waiting for an administrator to approve " + n + " action" + (n === 1 ? "" : "s") + ".";
+    },
+    approved: function () { return "Approved by administrator. Action dispatched to device."; },
+    denied: function () { return "Denied by administrator. Nothing was executed."; },
+    expired: function () { return "Approval timed out. Nothing was executed."; },
+    error: function () { return "Device communication error. Hardware unreachable."; },
+    locked: function () { return "Account locked. An administrator must release this account."; },
+    offline: function () { return "Simulation mode active."; }
+  };
+
+  function resolveOutcomeType(payload) {
+    if (!payload || typeof payload !== "object") return "offline";
+    var dec = String(payload.decision || "").toUpperCase();
+    if (dec === "ALLOW" || dec === "DIRECT_ALLOW") {
+      return payload.tool_called ? "tool_allowed" : "conversational_allowed";
+    }
+    if (dec === "WAITING" || dec === "REVIEW") {
+      return "waiting_approval";
+    }
+    if (dec === "DENY") {
+      return "denied";
+    }
+    if (dec === "ERROR") {
+      return "error";
+    }
+    if (dec === "BLOCK") {
+      var stop = String(payload.stopped_at || payload.stage || "detection").toLowerCase();
+      var strikes = payload.strikes || 1;
+      var limit = payload.strike_limit || 3;
+      if (strikes >= limit || payload.locked) return "locked";
+      if (stop === "detection" || stop === "quarantine") return "blocked_detection";
+      if (stop === "intent" || stop === "intent_lock") return "blocked_intent";
+      if (stop === "llm" || stop === "model") return "blocked_model";
+      if (stop === "rbac" || stop === "role") return "blocked_role";
+      if (stop === "param_guard" || stop === "parameters" || stop === "parameter") return "blocked_parameters";
+      if (stop === "rate_limit" || stop === "rate") return "blocked_rate_limit";
+      return "blocked_detection";
+    }
+    return "offline";
+  }
+
+  function mapOutcome(payload, role) {
+    var p = payload || {};
+    if (role) p.role = role;
+    var type = resolveOutcomeType(p);
+    var fnSpoken = OUTCOME_TEMPLATES[type] || OUTCOME_TEMPLATES.offline;
+    var fnVerdict = VERDICT_TEMPLATES[type] || VERDICT_TEMPLATES.offline;
+    var auraText = fnSpoken(p);
+    var verdict = fnVerdict(p);
+
+    auraText = cleanHumanizedText(auraText);
+    verdict = cleanHumanizedText(verdict);
+
+    return {
+      type: type,
+      auraText: auraText,
+      spokenText: formatNaturalUnits(auraText),
+      verdict: verdict
+    };
+  }
+
   function speakPlain(text, onEnd) {
     if (!text || typeof window === "undefined" || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
-      var clean = cleanSpokenText(text);
+      var clean = formatNaturalUnits(cleanSpokenText(text));
       if (!clean) return;
       var utt = new SpeechSynthesisUtterance(clean);
       var v = pickVoice("en");
       if (v) utt.voice = v;
-      utt.rate = 1.0;
+      utt.rate = 0.95;
       utt.pitch = 1.0;
       if (typeof onEnd === "function") {
         utt.onend = onEnd;
@@ -187,13 +341,20 @@
 
   var VoiceAPI = {
     KNOWN_FEMALE_REGEX: KNOWN_FEMALE_REGEX,
+    KNOWN_MALE_REGEX: KNOWN_MALE_REGEX,
     STORAGE_KEY_VOICE: STORAGE_KEY_VOICE,
     scoreVoice: scoreVoice,
     pickVoice: pickVoice,
     getSavedVoiceName: getSavedVoiceName,
     saveVoiceName: saveVoiceName,
     cleanSpokenText: cleanSpokenText,
+    formatNaturalUnits: formatNaturalUnits,
     cleanChatReply: cleanChatReply,
+    cleanHumanizedText: cleanHumanizedText,
+    resolveOutcomeType: resolveOutcomeType,
+    mapOutcome: mapOutcome,
+    OUTCOME_TEMPLATES: OUTCOME_TEMPLATES,
+    VERDICT_TEMPLATES: VERDICT_TEMPLATES,
     speakPlain: speakPlain
   };
 
@@ -204,4 +365,3 @@
     module.exports = VoiceAPI;
   }
 })();
-
