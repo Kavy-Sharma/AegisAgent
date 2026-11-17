@@ -549,11 +549,15 @@
             });
             activeApprovalCards = {};
 
+            var hasTool = Boolean(final.tool_called || (final.tool_result && typeof final.tool_result === "object" && Object.keys(final.tool_result).length > 0));
+            var noAction = isAllow && !hasTool;
+
             rail.settle({
               kind: isNotDone ? "not_done" : (isAllow ? "allow" : (isWait ? "wait" : "stop")),
               stop: stopIdx,
               say: say,
-              why: why
+              why: noAction ? "No device action was taken." : why,
+              no_action: noAction
             });
             window.__auraLastResult = { decision: dec, stopped_at: isAllow ? null : stopStage, reason: say };
             scrollThreadToBottom();

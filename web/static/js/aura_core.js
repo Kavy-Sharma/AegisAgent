@@ -994,7 +994,11 @@
       }
 
       S.gates = newGates;
-      S.verdict = "Allowed. " + passCount + " of 9 gates checked, " + skipCount + " not needed.";
+      if (!data.tool_called) {
+        S.verdict = "Answered. No device action was taken.";
+      } else {
+        S.verdict = "Allowed. " + passCount + " of 9 gates checked, " + skipCount + " not needed.";
+      }
       setStatusText("Done");
 
       if (data.tool_called) {

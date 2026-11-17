@@ -621,8 +621,8 @@ def read_note(name: str) -> str:
 
 
     if not note_path.is_file():
-
-        raise NoteNotFoundError(f"Note '{name}' not found at {note_path}")
+        print(f"[TOOL ERROR] Note '{name}' not found at {note_path}")
+        raise NoteNotFoundError(f"I couldn't find a note called '{name}'.")
 
 
 

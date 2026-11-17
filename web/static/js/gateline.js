@@ -81,6 +81,12 @@
       var plain = cleanSay(d.say || d.text || d.why);
 
       if (d.kind === "allow") {
+        if (d.no_action) {
+          return [
+            { text: "Answered. ", tone: "ok", strong: false },
+            { text: "No device action was taken." }
+          ];
+        }
         return [
           { text: "Allowed. ", tone: "ok", strong: false },
           { text: plain || ("Passed all " + labels.length + " gates.") }

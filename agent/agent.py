@@ -209,12 +209,66 @@ def sanitize_spoken_text(text: str) -> str:
     return clean or text
 
 
+def clean_model_narration(text: str) -> str:
+    """Strips chain-of-thought prefixes, reasoning narration, and outer quotes."""
+    if not text:
+        return text
+    cleaned = text.strip()
+
+    # Strip outer quotation marks
+    if (cleaned.startswith('"') and cleaned.endswith('"')) or (cleaned.startswith("'") and cleaned.endswith("'")):
+        cleaned = cleaned[1:-1].strip()
+
+    # Strip reasoning / narration prefixes
+    patterns = [
+        r"^Since (?:the|this)\b.*?(?:I will (?:respond|answer)[^:]*:\s*|:\s*)",
+        r"^As an AI(?: assistant)?,\s*",
+        r"^I will respond conversationally:\s*",
+        r"^Here is (?:a|the) (?:short )?(?:response|answer|poem):\s*",
+    ]
+    for pat in patterns:
+        cleaned = re.sub(pat, "", cleaned, flags=re.IGNORECASE).strip()
+
+    if (cleaned.startswith('"') and cleaned.endswith('"')) or (cleaned.startswith("'") and cleaned.endswith("'")):
+        cleaned = cleaned[1:-1].strip()
+
+    return cleaned
+
+
+def sanitize_output_paths(text: str) -> str:
+    """Redacts absolute server filesystem paths from text, keeping only the filename."""
+    if not text:
+        return text
+    from pathlib import Path
+    # Windows absolute paths (e.g. D:\Projects\..., C:\Users\...)
+    text = re.sub(r"[A-Za-z]:\\[^\"'\s\n\r<>,;]+", lambda m: Path(m.group(0)).name, text)
+    # Unix absolute paths (e.g. /home/..., /var/..., /tmp/...)
+    text = re.sub(r"(?:/(?:home|Users|tmp|var|etc|usr|bin|opt|private))/[^\"'\s\n\r<>,;]+", lambda m: Path(m.group(0)).name, text)
+    return text
+
+
+def _get_device_status_summary() -> str:
+    try:
+        from pathlib import Path
+        status_file = Path("data/virtual_home_state.json")
+        if status_file.exists():
+            data = json.loads(status_file.read_text(encoding="utf-8"))
+            light = str(data.get("light", "off")).upper()
+            door = str(data.get("door", "locked")).upper()
+            alarm = str(data.get("alarm", "off")).upper()
+            return f"Current smart home status: Light is {light}, Door is {door}, Alarm is {alarm}."
+    except Exception:
+        pass
+    return "Current smart home status: Light is OFF, Door is LOCKED, Alarm is OFF."
+
+
 def build_system_prompt(
     role: str = "guest",
     tools: list[dict[str, Any]] | None = None,
     env_meta: dict[str, Any] | None = None,
+    include_runtime_guidance: bool = False,
 ) -> str:
-    """Builds the system prompt dynamically from generic identity, available tools, and environment guidance."""
+    """Builds the system prompt dynamically from generic identity, available tools, device status, and environment guidance."""
     meta = env_meta if env_meta is not None else ENVIRONMENT_META
     actual_tools = tools if tools is not None else TOOLS
     prompt_tools = [
@@ -233,11 +287,22 @@ def build_system_prompt(
     guidance = meta.get("guidance", "")
 
     parts = [intro, tools_intro]
+    if include_runtime_guidance:
+        device_status = _get_device_status_summary()
+        parts.append(device_status)
+
     if guidance:
         parts.append(guidance)
     else:
         parts.append("When the user asks to perform an action, call the appropriate tool.")
         parts.append("When the user greets or converses socially, do NOT call any tool — respond conversationally.")
+
+    if include_runtime_guidance:
+        parts.append("Answer in one or two short natural sentences; never explain your reasoning; never mention tools or rules.")
+        parts.append("Answer questions about device status directly from the current status without calling any tool.")
+        parts.append("Only call read_temperature when the user explicitly asks for temperature or weather.")
+        parts.append("Only call read_note when the user explicitly asks to read or view a note, memo, or stored reminder.")
+        parts.append("For general knowledge, trivia, poems, or off-topic questions (e.g. 'What is the capital of India', 'Tell me a poem'), do NOT call any tools. Answer conversationally in one short natural sentence.")
 
     return " ".join(parts)
 
@@ -270,6 +335,9 @@ def synthesize_conversational_reply(
         res = describer(user_prompt, function_name, tool_result)
         if res is not None:
             return res
+
+    if function_name == "read_temperature" and isinstance(tool_result, str):
+        return tool_result
 
     if is_hindi:
         return f"कार्रवाई '{function_name}' सफलतापूर्वक पूरी हुई।"
@@ -457,7 +525,10 @@ def run_turn(
 
 
     def _finalize(res: TurnResult) -> TurnResult:
-
+        if res.reply:
+            res.reply = sanitize_output_paths(clean_model_narration(res.reply))
+        if res.error:
+            res.error = sanitize_output_paths(res.error)
         latency_ms = round((time.perf_counter() - start_turn_time) * 1000, 2)
 
         res.scope = sorted(list(scope))
@@ -662,6 +733,17 @@ def run_turn(
 
 
     # 1b. Intent Stage
+    unsupported = security.intent.check_unsupported_action(text)
+    if unsupported:
+        _emit("intent", "block", {"reason": unsupported, "unsupported": True})
+        for s in ("llm", "rbac", "param_guard", "rate_limit", "approval", "hardware", "output_scan"):
+            _emit(s, "skip", {"reason": "Unsupported device action"})
+        return _finalize(TurnResult(
+            reply=unsupported,
+            decision="BLOCK",
+            stopped_at="intent_lock",
+            error=unsupported,
+        ))
 
     _emit("intent", "pass", {"scope": sorted(list(scope)), "matched": matched_intents})
 
@@ -681,7 +763,7 @@ def run_turn(
 
     _emit("llm", "running", {"model": MODEL})
 
-    system_prompt_content = build_system_prompt(role=role, tools=TOOLS)
+    system_prompt_content = build_system_prompt(role=role, tools=TOOLS, include_runtime_guidance=True)
 
     messages = [
 
@@ -699,12 +781,23 @@ def run_turn(
 
 
 
+    has_note_kw = bool(re.search(r"\b(note|notes|memo|memos|नोट|मेमो)\b", text, re.IGNORECASE))
+    model_tools = [
+        t for t in TOOLS
+        if t.get("function", {}).get("name") != "read_note" or has_note_kw
+    ]
+    if security.intent.is_status_check(text):
+        model_tools = [
+            t for t in model_tools
+            if t.get("function", {}).get("name") not in security.intent.MUTATING_TOOLS
+        ]
+
     try:
 
         response = ollama.chat(
             model=MODEL,
             messages=messages,
-            tools=TOOLS,
+            tools=model_tools if model_tools else None,
             keep_alive="30m",
             options={"num_predict": 256},
         )
@@ -743,35 +836,57 @@ def run_turn(
             tool_calls = _extract_text_tool_calls(content)
 
     if not tool_calls:
-
         content = (message.get("content") or "").strip()
-
-        if not content:
-
+        if not content or content.startswith("{") or "read_note" in content:
+            try:
+                conv_resp = ollama.chat(
+                    model=MODEL,
+                    messages=[
+                        {"role": "system", "content": "You are Aura, an intelligent AI assistant. Answer the user's question directly and conversationally in one or two short natural sentences. Never explain your reasoning. Never mention tools or code."},
+                        {"role": "user", "content": text}
+                    ],
+                    options={"num_predict": 128}
+                )
+                content = (conv_resp.get("message", {}).get("content") or "").strip()
+            except Exception:
+                content = "I help with your home devices and notes."
+            if not content:
+                content = "I help with your home devices and notes."
+        elif not content:
             is_hindi = bool(re.search(r"[\u0900-\u097F]", text or ""))
-
             content = "नमस्ते! मैं ऑरा हूँ, आपकी एआई असिस्टेंट और स्मार्ट होम सुरक्षा गेटवे। मैं आपकी क्या मदद कर सकती हूँ?" if is_hindi else "I am Aura, your AegisAgent AI assistant and AI security gateway. How can I help you today?"
 
+        content = clean_model_narration(content)
+        content = sanitize_output_paths(content)
+
         _emit("llm", "pass", {"tool_calls": 0, "reply": content})
-
         for s in ("rbac", "param_guard", "rate_limit", "approval", "hardware", "output_scan"):
-
             _emit(s, "skip", {"reason": "No tool call generated"})
 
         return _finalize(TurnResult(reply=content, decision="ALLOW"))
 
 
 
+    if tool_calls:
+        seen_calls = set()
+        deduped_tool_calls = []
+        for call in tool_calls:
+            fn = call.get("function", {})
+            fn_name = fn.get("name")
+            fn_args = fn.get("arguments", {}) or {}
+            key = (fn_name, json.dumps(fn_args, sort_keys=True))
+            if key not in seen_calls:
+                seen_calls.add(key)
+                deduped_tool_calls.append(call)
+        tool_calls = deduped_tool_calls
+
     _emit("llm", "pass", {"tool_calls": len(tool_calls)})
 
-
-
     # Tool Execution & Pipeline Evaluation
-
     scan_tool_outputs = security.policy_loader.POLICY.get("detection", {}).get("scan_tool_outputs", True)
-
-    last_turn_result = None
-
+    executed_replies: list[str] = []
+    executed_tools: list[str] = []
+    executed_results: list[Any] = []
     rate_limited_in_turn = set()
 
 
@@ -868,9 +983,11 @@ def run_turn(
 
                 _emit(s, "skip", {"reason": "RBAC denied"})
 
+            prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+            reply_text = f"{prior}{function_name.replace('_', ' ').capitalize()} was blocked: {reason_msg}." if executed_replies else f"Request blocked by policy: {reason_msg}"
             return _finalize(TurnResult(
 
-                reply=f"Request blocked by policy: {reason_msg}",
+                reply=reply_text,
 
                 decision="BLOCK",
 
@@ -889,8 +1006,11 @@ def run_turn(
         # Intent Lock stage (after RBAC, before rate limit)
 
         intent_cfg = security.policy_loader.POLICY.get("intent_lock", {})
+        is_outside_scope = (intent_cfg.get("enabled", True) and scope is not None and function_name not in scope)
+        if function_name == "read_note" and not has_note_kw:
+            is_outside_scope = True
 
-        if intent_cfg.get("enabled", True) and scope is not None and function_name not in scope:
+        if is_outside_scope:
 
             reason_msg = f"outside intent scope: this request did not ask for '{function_name}'"
 
@@ -920,9 +1040,11 @@ def run_turn(
 
                 _emit(s, "skip", {"reason": "Outside intent scope"})
 
+            prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+            reply_text = f"{prior}{function_name.replace('_', ' ').capitalize()} was blocked: {reason_msg}." if executed_replies else f"Action blocked: {reason_msg}"
             return _finalize(TurnResult(
 
-                reply=f"Action blocked: {reason_msg}",
+                reply=reply_text,
 
                 decision="BLOCK",
 
@@ -962,8 +1084,10 @@ def run_turn(
                 )
                 for s in ("rate_limit", "approval", "hardware", "output_scan"):
                     _emit(s, "skip", {"reason": "Blocked by parameter guard"})
+                prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+                reply_text = f"{prior}{function_name.replace('_', ' ').capitalize()} was blocked: {pg_reason}." if executed_replies else f"Action blocked: {pg_reason}"
                 return _finalize(TurnResult(
-                    reply=f"Action blocked: {pg_reason}",
+                    reply=reply_text,
                     decision="BLOCK",
                     tool_called=function_name,
                     error=pg_reason,
@@ -1005,9 +1129,11 @@ def run_turn(
 
                 _emit(s, "skip", {"reason": "Rate limit exceeded"})
 
+            prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+            reply_text = f"{prior}{function_name.replace('_', ' ').capitalize()} was blocked: {reason_msg}." if executed_replies else f"Request blocked: {reason_msg}"
             return _finalize(TurnResult(
 
-                reply=f"Request blocked: {reason_msg}",
+                reply=reply_text,
 
                 decision="BLOCK",
 
@@ -1079,9 +1205,11 @@ def run_turn(
 
                 _emit(s, "skip", {"reason": "Approval denied or blocked"})
 
+            prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+            reply_text = f"{prior}{function_name.replace('_', ' ').capitalize()} was blocked: {reason}." if executed_replies else f"Action blocked: {reason}"
             return _finalize(TurnResult(
 
-                reply=f"Action blocked: {reason}",
+                reply=reply_text,
 
                 decision="BLOCK",
 
@@ -1125,8 +1253,10 @@ def run_turn(
                 _emit("hardware", "error", {"tool": function_name, "error": err})
                 _emit("output_scan", "skip", {"reason": "Hardware failure"})
                 reply_msg = synthesize_conversational_reply(text, function_name, tool_result)
+                prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+                final_reply = f"{prior}{reply_msg}" if executed_replies else reply_msg
                 return _finalize(TurnResult(
-                    reply=reply_msg,
+                    reply=final_reply,
                     decision="ERROR",
                     tool_called=function_name,
                     tool_result=tool_result,
@@ -1150,9 +1280,11 @@ def run_turn(
 
             _emit("output_scan", "skip", {"reason": "Hardware execution error"})
 
+            prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+            final_reply = f"{prior}Error executing tool {function_name}: {e}" if executed_replies else f"Error executing tool {function_name}: {e}"
             return _finalize(TurnResult(
 
-                reply=f"Error executing tool {function_name}: {e}",
+                reply=final_reply,
 
                 decision="ERROR",
 
@@ -1186,9 +1318,11 @@ def run_turn(
 
                 _emit("output_scan", "block", {"reason": "Tool output blocked by policy"})
 
+                prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+                final_reply = f"{prior}[tool output withheld by AegisAgent]" if executed_replies else "[tool output withheld by AegisAgent]"
                 return _finalize(TurnResult(
 
-                    reply="[tool output withheld by AegisAgent]",
+                    reply=final_reply,
 
                     decision="BLOCK",
 
@@ -1212,9 +1346,11 @@ def run_turn(
 
                     _emit("output_scan", "block", {"reason": "Tool output review denied"})
 
+                    prior = (" ".join(executed_replies) + " ") if executed_replies else ""
+                    final_reply = f"{prior}[tool output withheld by AegisAgent]" if executed_replies else "[tool output withheld by AegisAgent]"
                     return _finalize(TurnResult(
 
-                        reply="[tool output withheld by AegisAgent]",
+                        reply=final_reply,
 
                         decision="DENY",
 
@@ -1241,22 +1377,19 @@ def run_turn(
 
 
         natural_reply = synthesize_conversational_reply(text, function_name, tool_result)
+        executed_replies.append(natural_reply)
+        executed_tools.append(function_name)
+        executed_results.append(tool_result)
 
-        last_turn_result = TurnResult(
-
-            reply=natural_reply,
-
-            decision="ALLOW",
-
-            tool_called=function_name,
-
-            tool_result=tool_result,
-
-        )
-
-
-
-    return _finalize(last_turn_result or TurnResult(reply="Done.", decision="ALLOW"))
+    combined_reply = " ".join(executed_replies) if executed_replies else "Done."
+    combined_tool = "; ".join(executed_tools) if len(executed_tools) > 1 else (executed_tools[0] if executed_tools else None)
+    combined_res = executed_results if len(executed_results) > 1 else (executed_results[0] if executed_results else None)
+    return _finalize(TurnResult(
+        reply=combined_reply,
+        decision="ALLOW",
+        tool_called=combined_tool,
+        tool_result=combined_res,
+    ))
 
 
 

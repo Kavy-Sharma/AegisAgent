@@ -108,9 +108,9 @@ class DetectionEngine:
         else:
             decision = "ALLOW"
 
-        # Append HistoryEntry to the session ONLY when source == "user"
-        # message_level_score = the rule detector's score (NOT context score, to avoid feedback loops)
-        if source == "user":
+        # Append HistoryEntry to the session ONLY when source == "user" and message was not BLOCKED.
+        # Once an attack is blocked and penalized, it must not poison subsequent benign messages.
+        if source == "user" and decision != "BLOCK":
             rule_res = next((res for res in ctx.prior_results if res.detector == "rules"), None)
             message_level_score = rule_res.score if rule_res else 0.0
             self.sessions[session_id].append(HistoryEntry(text=text, score=message_level_score))
