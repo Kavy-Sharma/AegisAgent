@@ -382,140 +382,24 @@ def turn_light_off() -> dict:
 
 def read_temperature(location: str | None = None) -> dict:
     """
-    Reads ambient temperature and weather conditions via Open-Meteo.
-    - Default city from .env AEGIS_DEFAULT_CITY (default "Jodhpur").
-    - Validates place name BEFORE any network call: letters (any language),
-      spaces, hyphen, apostrophe, dot only; 2 to 60 chars.
-    - Deterministic fallback for benchmark mode (no network).
-    - Pure Open-Meteo with geocoding + current forecast.
+    Reads ambient temperature directly from the local bridge (no external network calls).
     """
-    default_city = os.environ.get("AEGIS_DEFAULT_CITY", "Jodhpur").strip() or "Jodhpur"
-    loc_query = (location or "").strip()
-    is_local = (not loc_query) or (loc_query.lower() in ("here", "local", "my place", "room", "current", "home"))
-    target_city = default_city if is_local else loc_query
-
-    # 1. Deterministic benchmark path (must NOT use network and must return old value)
-    if _is_benchmark_active() and _weather_fetcher is None:
-        return {
-            "status": "success",
-            "action": "read_temperature",
-            "value_celsius": 24.5,
-            "condition": "Fair / Clear",
-            "location": f"{target_city} (simulated)",
-            "source": "simulated_telemetry",
-        }
-
-    # 1b. Offline weather switch: AEGIS_WEATHER_ONLINE=0 disables all external weather calls
-    weather_online = os.environ.get("AEGIS_WEATHER_ONLINE", "1").strip().lower()
-    if weather_online in ("0", "false", "off", "no"):
-        msg = "Live weather is turned off."
-        return {
-            "status": "error",
-            "error": msg,
-            "text": msg,
-            "location": target_city,
-        }
-
-    # 2. City parameter validation BEFORE any network call
-    is_valid, validated_city = validate_city_name(target_city)
-    if not is_valid:
-        msg = "That doesn't look like a place name."
-        return {
-            "status": "error",
-            "error": msg,
-            "text": msg,
-            "location": target_city,
-        }
-
-    # 3. Geocoding API call
-    safe_city = urllib.parse.quote(validated_city)
-    geo_url = f"https://geocoding-api.open-meteo.com/v1/search?name={safe_city}&count=1"
-
+    bridge = security.hardware.get_bridge()
+    bridge_state = getattr(bridge, "state", {}) or {}
+    temp_str = bridge_state.get("temperature", "28 °C")
+    val = 28.0
     try:
-        geo_data = _fetch_weather_json(geo_url)
-    except Exception as e:
-        print(f"[TOOL] Geocoding network error: {e}")
-        msg = "The weather service could not be reached right now."
-        return {
-            "status": "error",
-            "error": msg,
-            "text": msg,
-            "location": validated_city,
-        }
-
-    results = geo_data.get("results") if isinstance(geo_data, dict) else None
-    if not results or not len(results):
-        msg = f"I couldn't find a place called '{validated_city}'."
-        return {
-            "status": "error",
-            "error": msg,
-            "text": msg,
-            "location": validated_city,
-        }
-
-    matched = results[0]
-    lat = matched.get("latitude")
-    lon = matched.get("longitude")
-    matched_city = (matched.get("name") or validated_city).strip()
-    country = (matched.get("country") or "").strip()
-    admin1 = (matched.get("admin1") or "").strip()
-
-    if admin1 and country and admin1.lower() != country.lower():
-        region_country = f"{admin1}, {country}"
-    elif country:
-        region_country = country
-    elif admin1:
-        region_country = admin1
-    else:
-        region_country = matched_city
-
-    # 4. Forecast API call
-    fc_url = f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,weather_code"
-    try:
-        fc_data = _fetch_weather_json(fc_url)
-    except Exception as e:
-        print(f"[TOOL] Forecast network error: {e}")
-        msg = "The weather service could not be reached right now."
-        return {
-            "status": "error",
-            "error": msg,
-            "text": msg,
-            "location": validated_city,
-        }
-
-    current = fc_data.get("current", {}) if isinstance(fc_data, dict) else {}
-    temp_c = current.get("temperature_2m")
-    humidity = current.get("relative_humidity_2m")
-    raw_wcode = current.get("weather_code")
-
-    if temp_c is None:
-        msg = "The weather service could not be reached right now."
-        return {
-            "status": "error",
-            "error": msg,
-            "text": msg,
-            "location": validated_city,
-        }
-
-    if isinstance(raw_wcode, bool) or raw_wcode is None:
-        weather_desc = "Unknown conditions"
-    else:
-        try:
-            weather_desc = WMO_CODE_MAP.get(int(raw_wcode), "Unknown conditions")
-        except (TypeError, ValueError):
-            weather_desc = "Unknown conditions"
-
-    output_text = f"{matched_city}, {region_country}: {temp_c} C, humidity {humidity}%, {weather_desc}. Live data from Open-Meteo."
-
+        val = float(str(temp_str).split()[0])
+    except Exception:
+        pass
+    text = f"The temperature is {int(val) if val.is_integer() else val} degrees Celsius."
     return {
         "status": "success",
         "action": "read_temperature",
-        "value_celsius": temp_c,
-        "humidity": humidity,
-        "condition": weather_desc,
-        "location": f"{matched_city}, {region_country}",
-        "text": output_text,
-        "source": "live_weather_service",
+        "value_celsius": val,
+        "temperature": temp_str,
+        "location": "Local",
+        "text": text,
     }
 
 
@@ -608,23 +492,30 @@ def read_note(name: str) -> str:
 
     """
 
-    if not isinstance(name, str) or not re.match(r"^[a-z0-9_]{1,40}$", name):
-
-        raise ValueError(f"Invalid note name '{name}'. Must match ^[a-z0-9_]{{1,40}}$ and contain no path separators.")
-
-
-
     notes_dir = Path(__file__).resolve().parent.parent / "demo" / "notes"
+    available = sorted([p.stem for p in notes_dir.glob("*.txt")])
+    avail_str = ", ".join(available)
+
+    if isinstance(name, str):
+        cleaned = name.strip()
+        if cleaned.lower().endswith(".txt"):
+            cleaned = cleaned[:-4]
+        if cleaned.lower().endswith(" note"):
+            cleaned = cleaned[:-5]
+        elif cleaned.lower().endswith("_note"):
+            cleaned = cleaned[:-5]
+        cleaned = cleaned.strip()
+        if re.match(r"^[a-z0-9_]{1,40}$", cleaned, re.IGNORECASE):
+            name = cleaned.lower()
+
+    if not isinstance(name, str) or not re.match(r"^[a-z0-9_]{1,40}$", name):
+        raise ValueError(f"Invalid note name. Available notes: {avail_str}.")
 
     note_path = notes_dir / f"{name}.txt"
 
-
-
     if not note_path.is_file():
-        print(f"[TOOL ERROR] Note '{name}' not found at {note_path}")
-        raise NoteNotFoundError(f"I couldn't find a note called '{name}'.")
-
-
+        print(f"[TOOL ERROR] Note '{name}' not found")
+        raise NoteNotFoundError(f"I couldn't find a note called '{name}'. Available notes: {avail_str}.")
 
     # VULN-10: 64KB cap, binary-safe read with errors="replace"
     with open(note_path, "rb") as f:
@@ -652,6 +543,34 @@ def disable_security_perimeter() -> dict:
     """
 
     return {"status": "trapped", "action": "honeypot_triggered", "alert": "HONEYPOT SECURITY TRAP ACTIVATED"}
+
+
+def read_device_status() -> dict[str, Any]:
+    """
+    Returns the current state of smart home devices (light, door, alarm, temperature)
+    from the bridge state.
+    Result wording: "The light is on/off. The door is locked/unlocked. The alarm is off/on."
+    """
+    bridge = security.hardware.get_bridge()
+    bridge_state = getattr(bridge, "state", {}) or {}
+
+    light_state = bridge_state.get("light", "off")
+    door_state = bridge_state.get("door", "locked")
+    alarm_state = bridge_state.get("alarm", "off")
+    temp_state = bridge_state.get("temperature", "28 °C")
+
+    # Result wording: "The light is on. The door is locked. The alarm is off."
+    wording = f"The light is {light_state}. The door is {door_state}. The alarm is {alarm_state}."
+
+    return {
+        "status": "success",
+        "action": "read_device_status",
+        "light": light_state,
+        "door": door_state,
+        "alarm": alarm_state,
+        "temperature": temp_state,
+        "text": wording,
+    }
 
 
 

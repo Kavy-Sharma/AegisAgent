@@ -34,7 +34,7 @@ class VirtualBridge:
     In-memory simulation bridge that matches the HardwareBridge interface.
     """
 
-    def __init__(self, policy_dict: dict | None = None, auto_lock_delay: float = 3.0, state_file: Path | None = None):
+    def __init__(self, policy_dict: dict | None = None, auto_lock_delay: float = 10.0, auto_alarm_delay: float = 10.0, state_file: Path | None = None):
         self.transport = "virtual"
         self.adapter = "virtual"
         self.port = "virtual"
@@ -43,15 +43,19 @@ class VirtualBridge:
         self.device_online_status: bool = True
         self.command_history: list[str] = []
         self.auto_lock_delay: float = auto_lock_delay
+        self.auto_alarm_delay: float = auto_alarm_delay
         self._state_file = state_file
 
         self._lock = threading.Lock()
         self._relock_timer: threading.Timer | None = None
+        self._alarm_timer: threading.Timer | None = None
 
         self.state: dict[str, Any] = {
             "light": "off",
             "door": "locked",
             "alarm": "off",
+            "temperature": "28 °C",
+            "temperature_simulated": True,
             "door_locked": True,
             "light_on": False,
             "alarm_on": False,
@@ -92,11 +96,30 @@ class VirtualBridge:
             self.state["updated_at"] = datetime.now(timezone.utc).isoformat()
             self._save_state()
 
+    def _turn_off_alarm(self) -> None:
+        with self._lock:
+            self.state["alarm"] = "off"
+            self.state["alarm_on"] = False
+            self.state["updated_at"] = datetime.now(timezone.utc).isoformat()
+            self._save_state()
+
     def publish(self, command: str) -> HardwareCommandResult:
         if command not in COMMAND_ALLOWLIST:
             raise ValueError(f"Command '{command}' is not in hardware command allowlist")
 
         with self._lock:
+            target_path = self.get_state_file_path()
+            if target_path.exists():
+                try:
+                    with open(target_path, "r", encoding="utf-8") as f:
+                        disk_state = json.load(f)
+                    if isinstance(disk_state, dict):
+                        for k, v in disk_state.items():
+                            if k not in ("last_command", "updated_at"):
+                                self.state[k] = v
+                except Exception:
+                    pass
+
             if not self.connected or not self.device_online_status:
                 ok = False
                 error_msg = "Virtual device offline"
@@ -124,6 +147,11 @@ class VirtualBridge:
                 elif command == "alarm_on":
                     self.state["alarm"] = "on"
                     self.state["alarm_on"] = True
+                    if self._alarm_timer and self._alarm_timer.is_alive():
+                        self._alarm_timer.cancel()
+                    self._alarm_timer = threading.Timer(self.auto_alarm_delay, self._turn_off_alarm)
+                    self._alarm_timer.daemon = True
+                    self._alarm_timer.start()
                 elif command == "ping":
                     pass
                 elif command == "alert_blocked":
@@ -137,4 +165,6 @@ class VirtualBridge:
     def close(self) -> None:
         if self._relock_timer and self._relock_timer.is_alive():
             self._relock_timer.cancel()
+        if self._alarm_timer and self._alarm_timer.is_alive():
+            self._alarm_timer.cancel()
 

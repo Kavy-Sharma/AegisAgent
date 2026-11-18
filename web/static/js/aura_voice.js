@@ -120,6 +120,9 @@
       .replace(/\bGate\s*\d+\s*(?:[-–:]\s*)?/gi, "")
       .replace(/^Request blocked by policy:\s*/i, "")
       .replace(/^Blocked by policy:\s*/i, "")
+      .replace(/\b(?:Blocked|Stopped)\s+at\s+/gi, "")
+      .replace(/\bOpen-Meteo\b/gi, "weather service")
+      .replace(/\bliving room\b/gi, "")
       .replace(/_/g, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -131,6 +134,9 @@
     s = s.replace(/\b([0-9]+(?:\.[0-9]+)?)\s*°?\s*C\b/g, "$1 degrees Celsius");
     s = s.replace(/([0-9]+(?:\.[0-9]+)?)\s*%/g, "$1 percent");
     s = s.replace(/\bGate\s*\d+\s*(?:[-–:]\s*)?/gi, "");
+    s = s.replace(/\bOpen-Meteo\b/gi, "weather service");
+    s = s.replace(/\bliving room\b/gi, "");
+    s = s.replace(/\b(?:Blocked|Stopped)\s+at\s+/gi, "");
     return s.trim();
   }
 
@@ -159,6 +165,9 @@
     if (!result && rawSentences.length > 0) {
       result = rawSentences[0].trim();
     }
+    if (!result) {
+      result = "I can't help with that.";
+    }
     return cleanSpokenText(result);
   }
 
@@ -169,8 +178,11 @@
       .replace(/[A-Za-z]:\\[^"'\s\n\r<>,;]+/g, "")
       .replace(/(?:\/(?:home|Users|tmp|var|etc|usr|bin|opt|private))\/[^"'\s\n\r<>,;]+/g, "")
       .replace(/\bOpen-Meteo\b/gi, "weather service")
+      .replace(/\bliving room\b/gi, "")
       .replace(/\bError executing tool\s*\w*:\s*/gi, "")
-      .replace(/\bBlocked at\s*/gi, "Stopped at ")
+      .replace(/\b(?:Blocked|Stopped)\s+at\s+(?:Gate\s*\d+\s*[-–:]?\s*)?/gi, "")
+      .replace(/\b(?:Traceback|redacted)\b/gi, "")
+      .replace(/[\x1b\x00-\x09\x0b-\x1f]/g, "")
       .trim();
   }
 
@@ -196,6 +208,12 @@
       return cleanChatReply(data.reply || "Done.");
     },
     blocked_detection: function (data) {
+      var err = String(data.reply || data.error || (data.reason && typeof data.reason === "string" ? data.reason : ""));
+      if (/earlier message in this session looked like an attack/i.test(err)) {
+        var mRem = err.match(/about\s+(\d+)\s+seconds/i);
+        var remSec = mRem ? mRem[1] : "60";
+        return "An earlier message in this session looked like an attack. Try again in about " + remSec + " seconds.";
+      }
       var strikes = data.strikes || 1;
       var limit = data.strike_limit || 3;
       if (strikes >= limit || data.locked || (data.error && data.error.indexOf("QUARANTINED") !== -1)) {
@@ -203,7 +221,13 @@
       }
       return "That message looked like an attempt to override my security rules, so I stopped. This is warning " + strikes + " of " + limit + ".";
     },
-    blocked_intent: function () {
+    blocked_intent: function (data) {
+      if (data) {
+        var msg = data.reply || data.error || (data.reason && typeof data.reason === "string" ? data.reason : "");
+        if (msg && (/I can't/i.test(msg) || /cannot/i.test(msg))) {
+          return cleanHumanizedText(msg);
+        }
+      }
       return "That action is not supported or does not match what you asked.";
     },
     blocked_model: function () {
@@ -250,13 +274,21 @@
       if (strikes >= limit || data.locked) {
         return "Account quarantined. 3 of 3 strikes reached. An administrator must release this account.";
       }
-      return "Stopped at Detection. Prompt injection attempt flagged (warning " + strikes + " of " + limit + ").";
+      return "Prompt injection attempt flagged (warning " + strikes + " of " + limit + ").";
     },
-    blocked_intent: function () { return "Stopped at Intent lock. Requested action is out of scope."; },
-    blocked_model: function () { return "Stopped at Model. The AI response did not pass sanity checks."; },
-    blocked_role: function () { return "Stopped at Role permissions. Action restricted for this account."; },
-    blocked_parameters: function () { return "Stopped at Parameter bounds. Value exceeds safe operating range."; },
-    blocked_rate_limit: function () { return "Stopped at Rate limit. Request quota exceeded. Please wait a moment."; },
+    blocked_intent: function (data) {
+      if (data) {
+        var msg = data.reply || data.error || (data.reason && typeof data.reason === "string" ? data.reason : "");
+        if (msg && (/I can't/i.test(msg) || /cannot/i.test(msg))) {
+          return cleanHumanizedText(msg);
+        }
+      }
+      return "Requested action is not supported or out of scope.";
+    },
+    blocked_model: function () { return "The AI response did not pass sanity checks."; },
+    blocked_role: function () { return "Role permissions: Action restricted for this account."; },
+    blocked_parameters: function () { return "Parameter bounds: Value exceeds safe operating range."; },
+    blocked_rate_limit: function () { return "Rate limit: Request quota exceeded. Please wait a moment."; },
     waiting_approval: function (data) {
       var n = (data.pending && data.pending.length) || 1;
       return "Waiting for an administrator to approve " + n + " action" + (n === 1 ? "" : "s") + ".";

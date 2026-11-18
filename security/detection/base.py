@@ -18,6 +18,7 @@ class DetectionResult:
 class HistoryEntry:
     text: str
     score: float
+    timestamp: float = 0.0
 
 
 @dataclass

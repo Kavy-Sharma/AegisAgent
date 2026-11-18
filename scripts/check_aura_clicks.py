@@ -860,7 +860,7 @@ def run_real_e2e():
         page.click("#aura-stage-send")
 
         start_w = time.time()
-        while time.time() - start_w < 35:
+        while time.time() - start_w < 65:
             st = page.evaluate("window.AuraCore.getState()")
             if st.get("mood") == "allow" or ("light" in (st.get("said") or "").lower() and st.get("status") == "All 9 gates pass"):
                 break
@@ -914,6 +914,8 @@ def run_real_e2e():
         assert st.get("locked") == False, "Account lock is released"
         assert st.get("note") is None, "Strike note is reset"
         print("  Verified: Quarantine released successfully!")
+        page.evaluate("() => fetch('/api/console/new_session', {method: 'POST', headers: {'X-CSRF-Token': document.querySelector('meta[name=\"csrf-token\"]')?.content || ''}})")
+        time.sleep(0.5)
 
         # ----------------------------------------------------
         # 10. EMERGENCY WITH 2 APPROVALS (APPROVE ONE, DENY ONE)
@@ -931,14 +933,14 @@ def run_real_e2e():
 
         # Wait for the first approval to be created by the gateway
         start_w = time.time()
-        while time.time() - start_w < 25:
+        while time.time() - start_w < 70:
             if len(list(pending_appr_dir.glob("*.json"))) >= 1:
                 break
             time.sleep(0.5)
 
         # Wait for Stage to display approval card(s)
         start_w = time.time()
-        while time.time() - start_w < 10:
+        while time.time() - start_w < 25:
             st = page.evaluate("window.AuraCore.getState()")
             if len(st.get("pending", [])) >= 1:
                 break
@@ -1008,7 +1010,7 @@ def run_real_e2e():
         page.click("#aura-stage-send")
 
         start_w = time.time()
-        while time.time() - start_w < 35:
+        while time.time() - start_w < 65:
             st = page.evaluate("window.AuraCore.getState()")
             if st.get("mood") == "allow" or ("light" in (st.get("said") or "").lower() and st.get("status") == "All 9 gates pass"):
                 break

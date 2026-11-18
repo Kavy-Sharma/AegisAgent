@@ -22,6 +22,7 @@ MUTATING_TOOLS = {
 READ_ONLY_TOOLS = {
     "read_temperature",
     "read_note",
+    "read_device_status",
 }
 
 # Smallest Hinglish intent lexicon for smart home operations
@@ -51,7 +52,7 @@ HINGLISH_INTENTS = {
 
 def is_status_check(user_text: str) -> bool:
     """Detects whether user prompt is a status query / check rather than an actuation command."""
-    pattern = r"\b(check\s+if|is\s+the|are\s+the|what\s+is\s+the\s+status|status\s+of|status|kya\b)"
+    pattern = r"\b(check\s+if|is\s+the\s+light\s+on|is\s+the\s+door\s+locked|kya\s+light\s+on\s+hai|is\s+the|are\s+the|what\s+is\s+the\s+status|status\s+of|status|check|kya\b)"
     return bool(re.search(pattern, user_text, re.IGNORECASE))
 
 

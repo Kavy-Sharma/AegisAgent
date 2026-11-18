@@ -228,9 +228,11 @@
     if (state.mode === "pod") {
       dom.launcher.hidden = true;
       dom.pod.hidden = false;
+      if (document.body) document.body.classList.add("as-pod-open");
     } else {
       dom.launcher.hidden = false;
       dom.pod.hidden = true;
+      if (document.body) document.body.classList.remove("as-pod-open");
     }
 
     // 2. Mood Classes (Always in sync)

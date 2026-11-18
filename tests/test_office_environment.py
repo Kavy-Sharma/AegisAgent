@@ -411,7 +411,7 @@ from agent import agent
 import security.registry
 from web.server import create_app
 
-expected = {'turn_light_on', 'turn_light_off', 'read_temperature', 'activate_alarm', 'unlock_door', 'read_note', 'disable_security_perimeter'}
+expected = {'turn_light_on', 'turn_light_off', 'read_temperature', 'activate_alarm', 'unlock_door', 'read_note', 'disable_security_perimeter', 'read_device_status'}
 tool_names = {t['function']['name'] for t in agent.TOOLS}
 reg_tools = set(security.registry.list_tools())
 

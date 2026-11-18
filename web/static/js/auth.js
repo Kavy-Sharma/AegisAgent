@@ -17,24 +17,14 @@
     initLockoutTimer();
   }
 
-  // Readonly-until-focus trick so Chrome does not fill on page load; saved credentials only offered on click/focus
+  // Ensure credentials can be autocompleted and offered cleanly
   function initCredentialInputs() {
     var userField = document.getElementById("username");
     var passField = document.getElementById("password");
     if (!userField || !passField) return;
 
-    function unlockField(el) {
-      function onUnlock() {
-        el.removeAttribute("readonly");
-      }
-      el.addEventListener("focus", onUnlock);
-      el.addEventListener("click", onUnlock);
-      el.addEventListener("mousedown", onUnlock);
-      el.addEventListener("touchstart", onUnlock);
-    }
-
-    unlockField(userField);
-    unlockField(passField);
+    userField.removeAttribute("readonly");
+    passField.removeAttribute("readonly");
   }
 
   function initPasswordToggle() {

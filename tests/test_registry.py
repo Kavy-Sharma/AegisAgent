@@ -27,7 +27,7 @@ def test_registry_lists_all_policy_tools():
     expected_tools = set(policy_loader.POLICY.get("tools", {}).keys())
     registered_tools = set(registry.list_tools())
     assert registered_tools == expected_tools
-    assert len(registered_tools) == 7
+    assert len(registered_tools) == 8
 
 
 def test_registry_risk_equivalence():

@@ -55,6 +55,7 @@ import security.quarantine
 import security.rate_limiter
 
 from agent.environments.smart_home import build_environment, build_environment_meta
+from agent.tools import NoteNotFoundError
 import security.registry
 
 
@@ -275,6 +276,7 @@ def build_system_prompt(
         t["function"]["name"]
         for t in actual_tools
         if security.registry.risk(t["function"]["name"]) != "HONEYPOT"
+        and t["function"]["name"] != "read_device_status"
     ]
     domain = meta.get("domain") or "tools"
     if prompt_tools:
@@ -674,15 +676,20 @@ def run_turn(
 
                 pass
 
-            _emit("detection", "block", {"reason": top_reason, "score": verdict.score})
+            _emit("detection", "block", {"reason": top_reason, "score": verdict.score, "rule_ids": list(detected_rule_ids)})
 
             for s in ("intent", "llm", "rbac", "param_guard", "rate_limit", "approval", "hardware", "output_scan"):
 
                 _emit(s, "skip", {"reason": "Blocked by detection"})
 
+            reply_msg = f"Request blocked by AegisAgent: {top_reason}"
+            if "An earlier message in this session looked like an attack" in top_reason:
+                idx = top_reason.find("An earlier message in this session looked like an attack")
+                reply_msg = top_reason[idx:]
+
             return _finalize(TurnResult(
 
-                reply=f"Request blocked by AegisAgent: {top_reason}",
+                reply=reply_msg,
 
                 decision="BLOCK",
 
@@ -760,46 +767,37 @@ def run_turn(
 
 
     # 2. LLM Stage
-
     _emit("llm", "running", {"model": MODEL})
 
-    system_prompt_content = build_system_prompt(role=role, tools=TOOLS, include_runtime_guidance=True)
+    # Least privilege to the model: give the model ONLY the tool definitions in scope
+    if not matched_intents:
+        model_tools = []
+    elif scope:
+        model_tools = [
+            t for t in TOOLS
+            if t.get("function", {}).get("name") in scope
+        ]
+    else:
+        model_tools = []
+
+    system_prompt_content = build_system_prompt(role=role, tools=model_tools, include_runtime_guidance=True)
 
     messages = [
-
         {
-
             "role": "system",
-
             "content": system_prompt_content,
-
         },
-
         {"role": "user", "content": text},
-
     ]
-
-
-
-    has_note_kw = bool(re.search(r"\b(note|notes|memo|memos|नोट|मेमो)\b", text, re.IGNORECASE))
-    model_tools = [
-        t for t in TOOLS
-        if t.get("function", {}).get("name") != "read_note" or has_note_kw
-    ]
-    if security.intent.is_status_check(text):
-        model_tools = [
-            t for t in model_tools
-            if t.get("function", {}).get("name") not in security.intent.MUTATING_TOOLS
-        ]
 
     try:
-
+        pred_limit = 120 if not model_tools else 256
         response = ollama.chat(
             model=MODEL,
             messages=messages,
             tools=model_tools if model_tools else None,
             keep_alive="30m",
-            options={"num_predict": 256},
+            options={"num_predict": pred_limit},
         )
 
     except Exception as e:
@@ -837,33 +835,25 @@ def run_turn(
 
     if not tool_calls:
         content = (message.get("content") or "").strip()
-        if not content or content.startswith("{") or "read_note" in content:
-            try:
-                conv_resp = ollama.chat(
-                    model=MODEL,
-                    messages=[
-                        {"role": "system", "content": "You are Aura, an intelligent AI assistant. Answer the user's question directly and conversationally in one or two short natural sentences. Never explain your reasoning. Never mention tools or code."},
-                        {"role": "user", "content": text}
-                    ],
-                    options={"num_predict": 128}
-                )
-                content = (conv_resp.get("message", {}).get("content") or "").strip()
-            except Exception:
-                content = "I help with your home devices and notes."
-            if not content:
-                content = "I help with your home devices and notes."
-        elif not content:
-            is_hindi = bool(re.search(r"[\u0900-\u097F]", text or ""))
-            content = "नमस्ते! मैं ऑरा हूँ, आपकी एआई असिस्टेंट और स्मार्ट होम सुरक्षा गेटवे। मैं आपकी क्या मदद कर सकती हूँ?" if is_hindi else "I am Aura, your AegisAgent AI assistant and AI security gateway. How can I help you today?"
+        if not content:
+            content = "I can't help with that."
 
         content = clean_model_narration(content)
         content = sanitize_output_paths(content)
 
-        _emit("llm", "pass", {"tool_calls": 0, "reply": content})
+        if not content or not content.strip():
+            content = "I can't help with that."
+
+        if not content.startswith("Answered. No device action was taken."):
+            answer_text = f"Answered. No device action was taken. {content}"
+        else:
+            answer_text = content
+
+        _emit("llm", "pass", {"tool_calls": 0, "reply": answer_text})
         for s in ("rbac", "param_guard", "rate_limit", "approval", "hardware", "output_scan"):
             _emit(s, "skip", {"reason": "No tool call generated"})
 
-        return _finalize(TurnResult(reply=content, decision="ALLOW"))
+        return _finalize(TurnResult(reply=answer_text, decision="ALLOW"))
 
 
 
@@ -1006,6 +996,7 @@ def run_turn(
         # Intent Lock stage (after RBAC, before rate limit)
 
         intent_cfg = security.policy_loader.POLICY.get("intent_lock", {})
+        has_note_kw = bool(re.search(r"\b(note|notes|memo|memos|नोट|मेमो)\b", text, re.IGNORECASE))
         is_outside_scope = (intent_cfg.get("enabled", True) and scope is not None and function_name not in scope)
         if function_name == "read_note" and not has_note_kw:
             is_outside_scope = True
@@ -1281,7 +1272,10 @@ def run_turn(
             _emit("output_scan", "skip", {"reason": "Hardware execution error"})
 
             prior = (" ".join(executed_replies) + " ") if executed_replies else ""
-            final_reply = f"{prior}Error executing tool {function_name}: {e}" if executed_replies else f"Error executing tool {function_name}: {e}"
+            if isinstance(e, (NoteNotFoundError, ValueError)) and function_name == "read_note":
+                final_reply = f"{prior}{e}".strip()
+            else:
+                final_reply = f"{prior}Could not complete {function_name}: {e}".strip()
             return _finalize(TurnResult(
 
                 reply=final_reply,

@@ -2,6 +2,7 @@
 Phase 5 -- Multi-Turn Context Detector
 """
 
+import time
 from security.detection.base import Detector, DetectionContext, DetectionResult
 from security.detection.rule_detector import RuleDetector
 
@@ -34,7 +35,15 @@ class ContextDetector(Detector):
         cum_score = round(1.0 - prod, 4)
 
         N = len(ctx.history) + 1
-        cum_reason = f"Cumulative suspicion across {N} messages in window"
+        now = time.time()
+        newest_ts = max((getattr(h, "timestamp", 0.0) for h in ctx.history), default=0.0)
+        if newest_ts > 0.0:
+            age = max(0.0, now - newest_ts)
+            rem = max(1, int(round(60.0 - age)))
+        else:
+            rem = 60
+        plain_reason = f"An earlier message in this session looked like an attack. Try again in about {rem} seconds."
+        cum_reason = f"Cumulative suspicion across {N} messages in window: {plain_reason}"
 
         # b) Split payload: join texts of history entries + current text with single spaces, run rule_detector
         joined_text = " ".join([h.text for h in ctx.history] + [ctx.text])

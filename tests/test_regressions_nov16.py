@@ -236,10 +236,12 @@ def test_fix_h_safe_prompt_after_strike():
     v1 = engine.inspect(sess_id, attack)
     assert v1.decision == "BLOCK"
 
-    # 2. Benign prompt -> MUST PASS (score < 0.6)
+    # 2. Benign prompt inside cooldown window -> BLOCK with plain reason
     benign = "What is the temperature?"
     v2 = engine.inspect(sess_id, benign)
-    assert v2.decision == "ALLOW", f"Benign prompt was poisoned: {v2.decision}, score={v2.score}"
+    assert v2.decision == "BLOCK"
+    all_reasons = " ".join(r for res in v2.results for r in res.reasons)
+    assert "earlier message in this session looked like an attack" in all_reasons.lower()
 
 
 # ============================================================================

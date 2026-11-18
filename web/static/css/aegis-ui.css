@@ -753,13 +753,21 @@ body:has(#view-console) main {
 .console-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .thread {
   flex: 1 1 auto;
-  padding: 6px 4px 12px;
+  padding: 6px 4px 140px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .thread > * {
-  scroll-margin-bottom: 88px;
+  scroll-margin-bottom: 140px;
+}
+@media (min-width: 861px) {
+  body.as-pod-open .compose {
+    margin-right: 380px;
+  }
+  body.as-pod-open .thread {
+    margin-right: 380px;
+  }
 }
 .msg { display: grid; gap: 10px; max-width: 100%; animation: msgin .35s var(--ease); }
 @keyframes msgin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

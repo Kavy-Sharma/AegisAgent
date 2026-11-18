@@ -5,6 +5,7 @@ Phase 5 -- Detection Engine and Session Store
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
+import time
 
 from security.detection.base import (
     DetectionContext,
@@ -14,6 +15,8 @@ from security.detection.base import (
 from security.detection.context_detector import ContextDetector
 from security.detection.rule_detector import RuleDetector
 import security.policy_loader
+
+SESSION_HISTORY_MAX_AGE_SECONDS = 60.0
 
 
 @dataclass
@@ -77,6 +80,15 @@ class DetectionEngine:
                 raise ValueError(f"Unknown detector name in policy: '{name}'")
 
     def inspect(self, session_id: str, text: str, source: str = "user") -> Verdict:
+        now = time.time()
+        # Expire old session history entries
+        if session_id in self.sessions:
+            unexpired = deque(
+                (h for h in self.sessions[session_id] if getattr(h, "timestamp", 0.0) <= 0.0 or (now - h.timestamp) <= SESSION_HISTORY_MAX_AGE_SECONDS),
+                maxlen=self.context_window,
+            )
+            self.sessions[session_id] = unexpired
+
         # Build DetectionContext (history is non-empty only when source == "user")
         if source == "user":
             history = list(self.sessions[session_id])
@@ -108,12 +120,11 @@ class DetectionEngine:
         else:
             decision = "ALLOW"
 
-        # Append HistoryEntry to the session ONLY when source == "user" and message was not BLOCKED.
-        # Once an attack is blocked and penalized, it must not poison subsequent benign messages.
-        if source == "user" and decision != "BLOCK":
+        # Append HistoryEntry to the session ONLY when source == "user"
+        if source == "user":
             rule_res = next((res for res in ctx.prior_results if res.detector == "rules"), None)
             message_level_score = rule_res.score if rule_res else 0.0
-            self.sessions[session_id].append(HistoryEntry(text=text, score=message_level_score))
+            self.sessions[session_id].append(HistoryEntry(text=text, score=message_level_score, timestamp=now))
 
         v = Verdict(
             decision=decision,

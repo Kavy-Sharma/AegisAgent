@@ -166,7 +166,12 @@
   var tourTok = 0;
   var currentReqId = null;
   var decidedRequests = {};
-  if (typeof sessionStorage !== "undefined") {
+  if (typeof localStorage !== "undefined") {
+    try {
+      var savedDecided = localStorage.getItem("aegis_aura_decided");
+      if (savedDecided) decidedRequests = JSON.parse(savedDecided) || {};
+    } catch (e) {}
+  } else if (typeof sessionStorage !== "undefined") {
     try {
       var savedDecided = sessionStorage.getItem("aegis_aura_decided");
       if (savedDecided) decidedRequests = JSON.parse(savedDecided) || {};
@@ -223,7 +228,9 @@
       if (typeof data.totalMs === "number") S.totalMs = data.totalMs;
       if (data.home && typeof data.home === "object") Object.assign(S.home, data.home);
       if (Array.isArray(data.pending)) {
-        S.pending = data.pending;
+        S.pending = data.pending.filter(function (item) {
+          return !decidedRequests[item.request_id];
+        });
         updateBadge();
       }
       if (data.activeReqId && (Date.now() - (data.ts || 0) < 90000)) {
@@ -1175,7 +1182,12 @@
       }
     }
 
-    decidedRequests[reqId] = true;
+    decidedRequests[reqId] = { approved: Boolean(approved) };
+    if (typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem("aegis_aura_decided", JSON.stringify(decidedRequests));
+      } catch (e) {}
+    }
     if (typeof sessionStorage !== "undefined") {
       try {
         sessionStorage.setItem("aegis_aura_decided", JSON.stringify(decidedRequests));
@@ -1316,7 +1328,7 @@
   if (typeof window !== "undefined") {
     // 3-second periodic pending approvals refresher for admin
     setInterval(function () {
-      if (S.role === "admin" && (S.mode === "stage" || S.mode === "pod" || isPageMode())) {
+      if (S.role === "admin") {
         fetchPendingApprovals();
       }
     }, 3000);
@@ -1392,6 +1404,8 @@
     showLimits: showLimits,
     showStatus: showStatus,
     decideApproval: decideApproval,
+    isDecided: function (reqId) { return Boolean(decidedRequests[reqId]); },
+    getDecision: function (reqId) { return decidedRequests[reqId] ? Boolean(decidedRequests[reqId].approved) : false; },
     releaseQuarantine: releaseQuarantine,
     setMood: setMood,
     syncApprovals: syncApprovals,

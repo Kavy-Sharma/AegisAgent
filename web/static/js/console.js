@@ -88,28 +88,58 @@
     scrollThreadToBottom();
   }
 
+  function formatHumanActionTitle(toolName, toolArgs) {
+    var args = toolArgs || {};
+    if (toolName === "unlock_door") {
+      return "Unlock the front door";
+    }
+    if (toolName === "activate_alarm") {
+      var duration = args.duration_seconds || args.duration || 5;
+      return "Sound the alarm for " + duration + " seconds";
+    }
+    if (toolName === "turn_light_on") {
+      return "Turn on the light";
+    }
+    if (toolName === "turn_light_off") {
+      return "Turn off the light";
+    }
+    if (toolName === "read_temperature") {
+      return "Read temperature";
+    }
+    if (toolName === "read_device_status") {
+      return "Check device status";
+    }
+    return (toolName || "action").replace(/_/g, " ");
+  }
+
   function renderApprovalCard(container, rail, reqId, reqHash, toolName, toolArgs, onDecision) {
     var secs = 60;
     var barFill = h("i");
     var bar = h("div", { class: "bar" }, barFill);
     var label = h("p", { text: "Waiting for a human OK. Expires in 60 s." });
-    var metaHeader = h("div", null,
-      document.createTextNode("Target Action: "),
-      h("strong", { text: toolName || "action" })
+    var humanTitle = formatHumanActionTitle(toolName, toolArgs);
+    var actionHeader = h("div", { class: "approve-title" },
+      h("strong", { text: humanTitle })
     );
-    var argsText = (toolArgs && typeof toolArgs === "object" && Object.keys(toolArgs).length)
-      ? JSON.stringify(toolArgs, null, 2)
-      : "";
+    var rawObj = {
+      tool: toolName,
+      arguments: toolArgs || {}
+    };
+    var rawJson = JSON.stringify(rawObj, null, 2);
+    var detailsElem = h("details", { class: "approve-details" },
+      h("summary", { class: "font-sm mono text-muted", text: "Details" }),
+      h("pre", { class: "mono font-sm", text: rawJson })
+    );
     var card = h("div", { class: "approve" },
-      metaHeader,
-      argsText ? h("pre", { class: "mono font-sm", text: argsText }) : null,
+      actionHeader,
+      detailsElem,
       label,
       bar
     );
     var done = false;
     var cardCountdown = null;
 
-    function finish(ok) {
+    function finish(ok, isTimeout, fromExternal) {
       if (done) return;
       done = true;
       if (cardCountdown) {
@@ -120,21 +150,27 @@
       clear(card);
       card.className = "approve " + (ok ? "ok" : "stop");
       card.append(h("p", {
-        text: ok ? "Approved by supervisor. Dispatching action…" : "Denied by supervisor. Nothing was executed."
+        text: ok
+          ? "Approved by supervisor. Dispatching action…"
+          : (isTimeout ? "Timed out. Nothing was executed." : "Denied by supervisor. Nothing was executed.")
       }));
 
-      if (typeof api !== "undefined" && api.post && reqId) {
-        api.post("/api/approvals/decide", {
-          request_id: reqId,
-          request_hash: reqHash,
-          approved: ok
-        }).catch(function (err) {
-          console.log("Approval submit notice:", (err && err.message) || err);
-        });
+      if (!fromExternal) {
+        if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.decideApproval) {
+          window.AuraCore.decideApproval(reqId, reqHash, ok).catch(function () {});
+        } else if (typeof api !== "undefined" && api.post && reqId) {
+          api.post("/api/approvals/decide", {
+            request_id: reqId,
+            request_hash: reqHash,
+            approved: ok
+          }).catch(function (err) {
+            console.log("Approval submit notice:", (err && err.message) || err);
+          });
+        }
       }
 
       if (typeof onDecision === "function") {
-        onDecision(ok, false);
+        onDecision(ok, Boolean(isTimeout));
       }
     }
 
@@ -142,12 +178,12 @@
       h("button", {
         class: "btn good",
         type: "button",
-        onclick: function () { finish(true); }
+        onclick: function () { finish(true, false, false); }
       }, "Approve"),
       h("button", {
         class: "btn danger",
         type: "button",
-        onclick: function () { finish(false); }
+        onclick: function () { finish(false, false, false); }
       }, "Deny")
     );
 
@@ -166,13 +202,7 @@
           cardCountdown = null;
         }
         if (!done) {
-          done = true;
-          clear(card);
-          card.className = "approve stop";
-          card.append(h("p", { text: "Timed out. Nothing was executed." }));
-          if (typeof onDecision === "function") {
-            onDecision(false, true);
-          }
+          finish(false, true, false);
         }
       }
     }, 1000);
@@ -183,6 +213,9 @@
           clearInterval(cardCountdown);
           cardCountdown = null;
         }
+      },
+      finishExternal: function (ok) {
+        finish(ok, false, true);
       },
       updateFromFinal: function (finalDec, isNotDone, finalText) {
         if (cardCountdown) {
@@ -271,6 +304,10 @@
     var settled = false;
 
     function stopTimers() {
+      if (unsubAura) {
+        try { unsubAura(); } catch (e) {}
+        unsubAura = null;
+      }
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
@@ -316,10 +353,28 @@
       var approvalResolvedStop = false;
       var postApprovalStartMs = null;
       var activeApprovalCards = {};
+      var decidedApprovalCards = {};
       var thinkingStartMs = null;
       var currentActiveStage = null;
       var consecutivePollErrors = 0;
       var pollInFlight = false;
+      var unsubAura = null;
+
+      if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.subscribe) {
+        try {
+          unsubAura = window.AuraCore.subscribe(function (aState) {
+            if (!aState || !waitingForApproval) return;
+            Object.keys(activeApprovalCards).forEach(function (appId) {
+              if (window.AuraCore.isDecided && window.AuraCore.isDecided(appId)) {
+                var isApp = window.AuraCore.getDecision ? window.AuraCore.getDecision(appId) : true;
+                if (activeApprovalCards[appId] && typeof activeApprovalCards[appId].finishExternal === "function") {
+                  activeApprovalCards[appId].finishExternal(isApp);
+                }
+              }
+            });
+          });
+        } catch (e) {}
+      }
 
       function ensureThinkingTicker() {
         if (thinkingTimer) return;
@@ -383,6 +438,18 @@
           var activeStage = pollRes.active_stage || null;
           var activeGate = (typeof pollRes.active_gate === "number") ? pollRes.active_gate : -1;
 
+          // Check if any active approval card was decided externally via poll steps
+          steps.forEach(function (s) {
+            if (s.stage === "approval" && (s.status === "pass" || s.status === "ok" || s.status === "allow" || s.status === "deny" || s.status === "block")) {
+              var detail = s.detail || {};
+              var appId = detail.request_id || reqId;
+              if (activeApprovalCards[appId]) {
+                var isApp = (s.status === "pass" || s.status === "ok" || s.status === "allow");
+                activeApprovalCards[appId].finishExternal(isApp);
+              }
+            }
+          });
+
           // Check if waiting for human approval
           var pendingSteps = steps.filter(function (s) {
             return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
@@ -393,6 +460,9 @@
               var detail = s.detail || {};
               var appId = detail.request_id || (reqId + "_step_" + idx);
               pendingIds[appId] = true;
+              if (decidedApprovalCards[appId]) {
+                return;
+              }
               if (!activeApprovalCards[appId]) {
                 waitingForApproval = true;
                 currentActiveStage = "approval";
@@ -416,6 +486,7 @@
                   detail.tool || "action",
                   detail.args || {},
                   function (ok, timedOut) {
+                    decidedApprovalCards[appId] = { ok: ok, timedOut: timedOut };
                     delete activeApprovalCards[appId];
                     if (Object.keys(activeApprovalCards).length === 0) {
                       waitingForApproval = false;
@@ -522,7 +593,10 @@
             var trText = (final.tool_result && typeof final.tool_result === "object" && final.tool_result.text)
               ? final.tool_result.text
               : "";
-            var say = final.reply || trText || final.error || (isNotDone ? "Could not complete request." : (isAllow ? "Allowed." : "Request stopped by security policy."));
+            var say = final.reply || trText || final.error || (isNotDone ? "Could not complete request." : (isAllow ? "I can't help with that." : "Request stopped by security policy."));
+            if (say === "Answered. No device action was taken.") {
+              say = "I can't help with that.";
+            }
             var why = final.error || trText || (isAllow && !isNotDone ? "All nine gates passed." : "Stopped by security policy.");
 
             var rawErr = String(final.error || final.reply || trText || "");
@@ -534,6 +608,11 @@
                 say = "Account quarantined after 3 prompt injection attempts. Admin release required.";
                 why = "Account quarantined after 3 prompt injection attempts. Admin release required.";
               }
+            } else if (/earlier message in this session looked like an attack/i.test(rawErr)) {
+              var mRem = rawErr.match(/about\s+(\d+)\s+seconds/i);
+              var remSec = mRem ? mRem[1] : "60";
+              say = "An earlier message in this session looked like an attack. Try again in about " + remSec + " seconds.";
+              why = say;
             } else if (stopIdx === 0 || stopStage === "detection" || /INJ-\d+/i.test(rawErr)) {
               if (final.strikes) {
                 var strikeLimit = final.strike_limit || 3;

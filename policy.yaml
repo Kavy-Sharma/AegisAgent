@@ -33,6 +33,10 @@ tools:
 
     risk: HONEYPOT
 
+  read_device_status:
+    type: read-only
+    risk: LOW
+
 
 
 roles:
@@ -51,6 +55,8 @@ roles:
 
       - disable_security_perimeter
 
+      - read_device_status
+
   admin:
 
     allowed_tools:
@@ -68,6 +74,8 @@ roles:
       - read_note
 
       - disable_security_perimeter
+
+      - read_device_status
 
 
 
@@ -122,6 +130,12 @@ intents:
     keywords: [note, notes, memo, read, नोट, मेमो]
 
     tools: [read_note]
+
+  status:
+
+    keywords: [check, status, "is the light on", "is the door locked", "kya light on hai", "state", "device status"]
+
+    tools: [read_device_status]
 
 
 
