@@ -18,7 +18,7 @@
     think: "Thinking",
     allow: "Pleased",
     block: "Alert",
-    wait: "Waiting",
+    wait: "Waiting for approval",
     off: "Resting"
   };
 

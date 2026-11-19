@@ -815,16 +815,27 @@
             var d = s.detail || {};
             var rid = d.request_id || s.request_id;
             if (rid && decidedRequests[rid]) return false;
-            return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
+            return (s.stage === "approval" || s.stage === "detection" || s.stage === "output_scan") &&
+                   (s.status === "running" || s.status === "review" || s.status === "hold");
           });
 
-          if (!data.final && (pendingSteps.length > 0 || (activeStage === "approval" && S.pending.length > 0))) {
-            handleWaitingForApproval(pendingSteps, reqId);
+          var isWaitingApproval = (
+            !data.final && (
+              pendingSteps.length > 0 ||
+              activeStage === "approval" ||
+              data.active_gate === 6 ||
+              data.stopped_stage === "approval" ||
+              data.stopped_gate === 6
+            )
+          );
+
+          if (isWaitingApproval) {
+            handleWaitingForApproval(pendingSteps, reqId, data);
             return;
           }
 
           // Live progress updates (no fake delta times)
-          updateLiveGates(steps, activeStage);
+          updateLiveGates(steps, activeStage, data);
 
           if (data.final || data.status === "completed" || data.status === "complete") {
             clearInterval(pollTimer);
@@ -846,32 +857,50 @@
     }, 350);
   }
 
-  function handleWaitingForApproval(pendingSteps, reqId) {
+  function handleWaitingForApproval(pendingSteps, reqId, pollData) {
     var wasWaiting = (S.mood === "wait");
     setMood("wait");
-    // Ensure gates 1 to 6 are marked pass if not stopped, Gate 7 (approval) is active
-    for (var k = 0; k < 6; k++) {
-      if (S.gates[k].state === "none") S.gates[k].state = "pass";
+
+    // Ensure gates 1 to 6 are marked pass, Gate 7 (approval) is active, Gates 8 & 9 none
+    if (pollData && Array.isArray(pollData.completed_gates) && pollData.completed_gates.length > 0) {
+      for (var i = 0; i < 9; i++) {
+        if (pollData.completed_gates.indexOf(i) !== -1) {
+          S.gates[i].state = "pass";
+        } else if (i === 6 || (pollData.active_gate === i)) {
+          S.gates[i].state = "active";
+          S.gates[i].ms = "";
+        } else {
+          S.gates[i].state = "none";
+        }
+      }
+    } else {
+      for (var k = 0; k < 6; k++) {
+        if (S.gates[k].state === "none") S.gates[k].state = "pass";
+      }
+      S.gates[6].state = "active";
+      S.gates[6].ms = "";
+      S.gates[7].state = "none";
+      S.gates[8].state = "none";
     }
-    S.gates[6].state = "active";
-    S.gates[6].ms = "";
 
     var stepApprovals = [];
-    pendingSteps.forEach(function (s, idx) {
-      var d = s.detail || {};
-      var rid = d.request_id || (reqId + "_step_" + idx);
-      if (decidedRequests[rid]) return;
-      stepApprovals.push({
-        request_id: rid,
-        request_hash: d.request_hash || s.request_hash || "",
-        tool: d.tool || d.tool_name || s.tool || "Privileged action",
-        tool_name: d.tool || d.tool_name || s.tool || "Privileged action",
-        args: d.args || s.args || {},
-        expires_in_seconds: typeof d.expires_in_seconds === "number" ? d.expires_in_seconds : (d.timeout_seconds || 60),
-        timeout_seconds: d.timeout_seconds || 60,
-        risk: d.risk || "HIGH RISK"
+    if (Array.isArray(pendingSteps)) {
+      pendingSteps.forEach(function (s, idx) {
+        var d = s.detail || {};
+        var rid = d.request_id || (reqId + "_step_" + idx);
+        if (decidedRequests[rid]) return;
+        stepApprovals.push({
+          request_id: rid,
+          request_hash: d.request_hash || s.request_hash || "",
+          tool: d.tool || d.tool_name || s.tool || "Privileged action",
+          tool_name: d.tool || d.tool_name || s.tool || "Privileged action",
+          args: d.args || s.args || {},
+          expires_in_seconds: typeof d.expires_in_seconds === "number" ? d.expires_in_seconds : (d.timeout_seconds || 60),
+          timeout_seconds: d.timeout_seconds || 60,
+          risk: d.risk || "HIGH RISK"
+        });
       });
-    });
+    }
 
     if (stepApprovals.length > 0) {
       mergeApprovals(stepApprovals);
@@ -881,13 +910,13 @@
       fetchPendingApprovals();
     }
 
-    S.status = "Gate 7 - Approval: waiting for an admin";
+    S.status = "Waiting for approval";
     var pCount = S.pending.length || stepApprovals.length || 1;
     S.verdict = "Waiting for an admin to approve " + pCount + " action(s).";
-    if (!wasWaiting) {
-      var waitText = (S.role === "admin")
-        ? "The approval card is ready for you."
-        : "This needs an admin to approve.";
+    var waitText = (S.role === "admin")
+      ? "This needs admin approval. Approve or deny it on the left."
+      : "This needs admin approval.";
+    if (!wasWaiting || !S.said) {
       say(waitText);
     } else {
       emit();
@@ -922,33 +951,22 @@
     return apiGet("/api/approvals/pending")
       .then(function (data) {
         if (!data || !Array.isArray(data.pending)) return;
-        var existingMap = {};
-        S.pending.forEach(function (p) {
-          if (!decidedRequests[p.request_id]) existingMap[p.request_id] = p;
-        });
+        var serverMap = {};
         data.pending.forEach(function (item) {
           var reqId = item.request_id;
           if (!reqId || decidedRequests[reqId]) return;
-          if (!existingMap[reqId]) {
-            existingMap[reqId] = {
-              request_id: reqId,
-              request_hash: item.request_hash || "",
-              tool: item.tool || item.tool_name || "Privileged action",
-              tool_name: item.tool || item.tool_name || "Privileged action",
-              args: item.args || {},
-              expires_in_seconds: typeof item.expires_in_seconds === "number" ? item.expires_in_seconds : (item.timeout_seconds || 60),
-              timeout_seconds: item.timeout_seconds || 60,
-              risk: item.risk || "HIGH RISK"
-            };
-          } else {
-            if (typeof item.expires_in_seconds === "number") {
-              existingMap[reqId].expires_in_seconds = item.expires_in_seconds;
-            }
-          }
+          serverMap[reqId] = {
+            request_id: reqId,
+            request_hash: item.request_hash || "",
+            tool: item.tool || item.tool_name || "Privileged action",
+            tool_name: item.tool || item.tool_name || "Privileged action",
+            args: item.args || {},
+            expires_in_seconds: typeof item.expires_in_seconds === "number" ? item.expires_in_seconds : (item.timeout_seconds || 60),
+            timeout_seconds: item.timeout_seconds || 60,
+            risk: item.risk || "HIGH RISK"
+          };
         });
-        S.pending = Object.values(existingMap).filter(function (p) {
-          return !decidedRequests[p.request_id];
-        });
+        S.pending = Object.values(serverMap);
         updateBadge();
         if (S.pending.length > 0 && S.mood === "wait") {
           S.verdict = "Waiting for an admin to approve " + S.pending.length + " action(s).";
@@ -959,8 +977,16 @@
       .catch(function () {});
   }
 
-  function updateLiveGates(steps, activeStage) {
+  function updateLiveGates(steps, activeStage, pollData) {
     var newGates = initialGates();
+
+    if (pollData && Array.isArray(pollData.completed_gates)) {
+      pollData.completed_gates.forEach(function (gIdx) {
+        if (gIdx >= 0 && gIdx < 9) {
+          newGates[gIdx].state = "pass";
+        }
+      });
+    }
 
     steps.forEach(function (s) {
       if (!s.stage || !STAGE_TO_GATE[s.stage]) return;
@@ -983,8 +1009,18 @@
       newGates[actIdx].state = "active";
       newGates[actIdx].ms = "";
       S.status = "Gate " + (actIdx + 1) + " of 9: " + GATE_NAMES[actIdx];
+    } else if (pollData && typeof pollData.active_gate === "number" && pollData.active_gate >= 0 && pollData.active_gate < 9) {
+      newGates[pollData.active_gate].state = "active";
+      newGates[pollData.active_gate].ms = "";
+      S.status = "Gate " + (pollData.active_gate + 1) + " of 9: " + GATE_NAMES[pollData.active_gate];
     } else {
       S.status = "Working...";
+    }
+
+    if (pollData && typeof pollData.stopped_gate === "number" && pollData.stopped_gate >= 0 && pollData.stopped_gate < 9) {
+      if (pollData.stopped_stage !== "approval") {
+        newGates[pollData.stopped_gate].state = "stop";
+      }
     }
 
     if (S.gates[6] && S.gates[6].state === "stop") {
@@ -1129,11 +1165,14 @@
 
     } else if (dec === "WAITING" || dec === "REVIEW") {
       setMood("wait");
+      for (var k = 0; k < 6; k++) {
+        if (newGates[k].state === "none") newGates[k].state = "pass";
+      }
       newGates[6].state = "active";
       newGates[6].ms = "";
       S.gates = newGates;
 
-      setStatusText("Gate 7 - Approval: waiting for an admin");
+      setStatusText("Waiting for approval");
       S.verdict = (outcome && outcome.verdict) ? outcome.verdict : "Waiting for an administrator to approve.";
 
       var pendingList = Array.isArray(data.pending_approvals) ? data.pending_approvals : [{
@@ -1147,8 +1186,8 @@
       mergeApprovals(pendingList);
 
       var waitMsg = outcome ? outcome.auraText : ((S.role === "admin")
-        ? "The approval card is ready for you."
-        : "This needs an admin to approve.");
+        ? "This needs admin approval. Approve or deny it on the left."
+        : "This needs admin approval.");
       say(waitMsg);
 
       S.lastResult = {
@@ -1347,12 +1386,37 @@
     setInterval(function () {
       if (!S.pending || !S.pending.length) return;
       var changed = false;
+      var allExpired = true;
       S.pending.forEach(function (p) {
-        if (typeof p.expires_in_seconds === "number" && p.expires_in_seconds > 0) {
-          p.expires_in_seconds--;
-          changed = true;
+        if (typeof p.expires_in_seconds === "number") {
+          if (p.expires_in_seconds > 0) {
+            p.expires_in_seconds--;
+            changed = true;
+          }
+          if (p.expires_in_seconds > 0) {
+            allExpired = false;
+          }
+        } else {
+          allExpired = false;
         }
       });
+      if (allExpired && S.mood === "wait") {
+        setMood("block");
+        S.gates[6].state = "stop";
+        S.status = "Approval expired";
+        var expMsg = "Approval request timed out after 60 seconds.";
+        S.said = expMsg;
+        S.verdict = expMsg;
+        say(expMsg);
+        S.pending = [];
+        updateBadge();
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        currentReqId = null;
+        changed = true;
+      }
       if (changed) {
         emit();
       }

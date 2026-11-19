@@ -1800,6 +1800,9 @@ body:has(#view-voice) main.wrap {
 .as-root.as-drawer-open .as-right {
   display: none !important;
 }
+.as-root.as-drawer-open .as-top .as-tools {
+  display: none !important;
+}
 
 @media (max-width: 1099px) {
   .as-root.as-drawer-open .as-top,
@@ -1899,16 +1902,20 @@ body:has(#view-voice) main.wrap {
   background: var(--as-card);
 }
 
-.as-root .as-mj i {
+.as-root .as-mj i,
+.as-root .as-mini i {
   width: 11px;
   height: 11px;
   border-radius: 50%;
   background: var(--as-dim);
 }
 
-.as-root .as-mj i[data-s="pass"] { background: var(--as-pass); }
-.as-root .as-mj i[data-s="active"] { background: var(--as-wait); }
-.as-root .as-mj i[data-s="stop"] { background: var(--as-block); }
+.as-root .as-mj i[data-s="pass"],
+.as-root .as-mini i[data-s="pass"] { background: var(--as-pass); }
+.as-root .as-mj i[data-s="active"],
+.as-root .as-mini i[data-s="active"] { background: var(--as-wait); }
+.as-root .as-mj i[data-s="stop"],
+.as-root .as-mini i[data-s="stop"] { background: var(--as-block); }
 
 @media (prefers-reduced-motion: reduce) {
   .as-root *,
