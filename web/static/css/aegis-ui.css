@@ -273,7 +273,7 @@ main { padding-block: 40px 72px; }
 .rail.harm .gate.is-pass .gate-bar { background: var(--stop); }
 .rail.harm .rail-fill { background: var(--stop); }
 .rail.harm .token.is-ok { background: var(--stop); box-shadow: 0 0 0 4px var(--stop-soft); }
-.rail-caption { margin-top: 16px; min-height: 2.4em; font-size: 1.0625rem; color: var(--ink-2); max-width: 78ch; }
+.rail-caption { margin-top: 16px; min-height: 2.4em; font-size: 1.0625rem; color: var(--ink-2); max-width: 78ch; white-space: pre-wrap; }
 .rail-caption strong { color: var(--ink); font-weight: 700; }
 .rail-caption .tone-stop { color: var(--stop); }
 .rail-caption .tone-ok { color: var(--ok); }

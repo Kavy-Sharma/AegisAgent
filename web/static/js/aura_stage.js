@@ -349,6 +349,8 @@
 
       var card = dom.appr.querySelector('.as-ap[data-req-id="' + rid + '"]');
       var remSecs = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
+      var tot = item.timeout_seconds || 60;
+      var isReview = (item.kind === "message_review" || item.risk === "REVIEW" || (!item.tool && !item.tool_name) || item.tool === "action" || item.tool === "Message needs a human check");
 
       if (!card) {
         card = document.createElement("div");
@@ -360,7 +362,7 @@
 
         var title = document.createElement("b");
         title.className = "as-ap-title";
-        title.textContent = item.tool_name || item.tool || "Privileged action";
+        title.textContent = isReview ? "Message needs a human check" : (item.tool_name || item.tool || "Privileged action").replace(/_/g, " ");
 
         var time = document.createElement("em");
         time.className = "as-ap-t";
@@ -371,7 +373,11 @@
 
         var argsEl = document.createElement("div");
         argsEl.className = "as-args";
-        argsEl.textContent = formatPlainArgs(item.args);
+        if (isReview) {
+          argsEl.textContent = "This message looked suspicious. Approve to let it continue, or deny to stop it.";
+        } else {
+          argsEl.textContent = formatPlainArgs(item.args);
+        }
 
         var bar = document.createElement("div");
         bar.className = "as-bar";
@@ -418,6 +424,11 @@
       } else {
         var timeEl = card.querySelector(".as-ap-t");
         if (timeEl) {
+          var curText = timeEl.textContent;
+          var curSec = parseInt(curText, 10);
+          if (!isNaN(curSec) && remSecs > curSec) {
+            remSecs = curSec;
+          }
           timeEl.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
         }
         var approveBtn = card.querySelector(".as-btn.as-go");
@@ -752,7 +763,7 @@
       dom.tot.textContent = state.totalMs ? AuraCore.formatTime(state.totalMs) : "";
     }
     if (dom.vd) {
-      if (state.verdict) {
+      if (state.verdict && state.verdict !== state.said && !(state.said && state.said.indexOf(state.verdict) !== -1)) {
         dom.vd.textContent = state.verdict;
         dom.vd.hidden = false;
       } else {

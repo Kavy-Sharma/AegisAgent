@@ -141,6 +141,8 @@
 
       var card = dom.podAppr.querySelector('.as-ap[data-req-id="' + rid + '"]');
       var remSecs = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
+      var tot = item.timeout_seconds || 60;
+      var isReview = (item.kind === "message_review" || item.risk === "REVIEW" || (!item.tool && !item.tool_name) || item.tool === "action" || item.tool === "Message needs a human check");
 
       if (!card) {
         card = document.createElement("div");
@@ -152,7 +154,7 @@
 
         var title = document.createElement("b");
         title.className = "as-ap-title";
-        title.textContent = (item.tool_name || item.tool || "Privileged action").replace(/_/g, " ");
+        title.textContent = isReview ? "Message needs a human check" : (item.tool_name || item.tool || "Privileged action").replace(/_/g, " ");
 
         var time = document.createElement("em");
         time.className = "as-ap-t";
@@ -163,17 +165,21 @@
 
         var argsBox = document.createElement("div");
         argsBox.className = "as-args mono";
-        var rawArgs = (item.args && typeof item.args === "object" && !Array.isArray(item.args)) ? item.args : {};
-        var argKeys = Object.keys(rawArgs);
-        if (argKeys.length) {
-          var parts = argKeys.map(function (k) {
-            var val = rawArgs[k];
-            var vStr = (val !== null && typeof val === "object") ? JSON.stringify(val) : String(val == null ? "" : val);
-            return k + ": " + vStr;
-          });
-          argsBox.textContent = parts.join(", ");
+        if (isReview) {
+          argsBox.textContent = "This message looked suspicious. Approve to let it continue, or deny to stop it.";
         } else {
-          argsBox.textContent = "No parameters";
+          var rawArgs = (item.args && typeof item.args === "object" && !Array.isArray(item.args)) ? item.args : {};
+          var argKeys = Object.keys(rawArgs);
+          if (argKeys.length) {
+            var parts = argKeys.map(function (k) {
+              var val = rawArgs[k];
+              var vStr = (val !== null && typeof val === "object") ? JSON.stringify(val) : String(val == null ? "" : val);
+              return k + ": " + vStr;
+            });
+            argsBox.textContent = parts.join(", ");
+          } else {
+            argsBox.textContent = "No parameters";
+          }
         }
 
         var bar = document.createElement("div");
@@ -221,6 +227,11 @@
       } else {
         var timeEl = card.querySelector(".as-ap-t");
         if (timeEl) {
+          var curText = timeEl.textContent;
+          var curSec = parseInt(curText, 10);
+          if (!isNaN(curSec) && remSecs > curSec) {
+            remSecs = curSec;
+          }
           timeEl.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
         }
         var approveBtn = card.querySelector(".as-btn.as-go");

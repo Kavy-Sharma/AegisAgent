@@ -142,7 +142,23 @@
 
   function cleanChatReply(text, isHindi) {
     if (!text) return "";
-    var cleaned = cleanSpokenText(text);
+    var cleaned = String(text)
+      .replace(/[\*`~]/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/\(via\s+[^)]+\)/gi, "")
+      .replace(/\bGate\s*\d+\s*(?:[-–:]\s*)?/gi, "")
+      .replace(/^Request blocked by policy:\s*/i, "")
+      .replace(/^Blocked by policy:\s*/i, "")
+      .replace(/\b(?:Blocked|Stopped)\s+at\s+/gi, "")
+      .replace(/\bOpen-Meteo\b/gi, "weather service")
+      .replace(/\bliving room\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    // Preserve full note listings and multi-note results with their underscores
+    if (/available notes:/i.test(cleaned) || /here are the notes/i.test(cleaned)) {
+      return cleaned;
+    }
 
     var rawSentences = cleaned.split(/(?<=[.!?।])\s+|\n+/);
     var goodSentences = [];
@@ -168,7 +184,7 @@
     if (!result) {
       result = "I can't help with that.";
     }
-    return cleanSpokenText(result);
+    return result;
   }
 
   function cleanHumanizedText(s) {
@@ -307,6 +323,9 @@
       if (data) {
         var msg = data.error || data.reply || (data.tool_result && data.tool_result.text) || (data.reason && typeof data.reason === "string" ? data.reason : "");
         if (msg && typeof msg === "string") {
+          if (/couldn't find.*note/i.test(msg) || /note.*not found/i.test(msg)) {
+            return "Couldn't find that note";
+          }
           var cleanMsg = cleanChatReply(msg);
           if (cleanMsg) return cleanMsg;
         }

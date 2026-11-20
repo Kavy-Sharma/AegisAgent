@@ -597,6 +597,9 @@
             if (say === "Answered. No device action was taken.") {
               say = "I can't help with that.";
             }
+            if (typeof say === "string") {
+              say = say.replace(/"\s+(I couldn't find|Couldn't find|Note '[^']*' not found)/gi, '"\n\n$1');
+            }
             var why = final.error || trText || (isAllow && !isNotDone ? "All nine gates passed." : "Stopped by security policy.");
 
             var rawErr = String(final.error || final.reply || trText || "");

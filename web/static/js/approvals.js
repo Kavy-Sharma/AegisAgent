@@ -35,31 +35,64 @@
   function renderPending(items) {
     var container = document.getElementById("pending-container");
     if (!container) return;
-    clear(container);
 
     if (!items || !items.length) {
+      clear(container);
       container.append(h("p", { class: "empty", id: "pending-empty", text: "Nothing is waiting for approval." }));
+      countdownMap = {};
       return;
     }
 
+    var emptyEl = document.getElementById("pending-empty");
+    if (emptyEl) emptyEl.remove();
+
+    var currentIds = {};
+
     items.forEach(function (p) {
       var reqId = p.request_id;
-      var tool = String(p.tool || "action");
-      var total = p.timeout_seconds || 60;
-      var remaining = Math.max(0, Math.round(p.expires_in_seconds != null ? p.expires_in_seconds : total));
-      countdownMap[reqId] = { rem: remaining, total: total };
+      if (!reqId) return;
+      currentIds[reqId] = true;
 
-      var barFill = h("i");
-      barFill.style.setProperty("--p", String(remaining / total));
-      var bar = h("div", { class: "bar" }, barFill);
+      var isReview = (p.kind === "message_review" || p.risk === "REVIEW" || (!p.tool && !p.tool_name) || p.tool === "action" || p.tool === "Message needs a human check");
+      var titleText = isReview ? "Message needs a human check" : String(p.tool || "action").replace(/_/g, " ");
+      var plainDesc = isReview ? "This message looked suspicious. Approve to let it continue, or deny to stop it." : (p.plain_summary || ("Operation '" + String(p.tool || "action").replace(/_/g, " ") + "' held for supervisor confirmation."));
+
+      var total = p.timeout_seconds || 60;
+      var serverRemaining = Math.max(0, Math.round(p.expires_in_seconds != null ? p.expires_in_seconds : total));
+
+      var card = document.getElementById("approve-card-" + reqId);
+      if (card) {
+        if (countdownMap[reqId] && typeof countdownMap[reqId].rem === "number") {
+          var localRem = countdownMap[reqId].rem;
+          if (Math.abs(serverRemaining - localRem) > 2) {
+            countdownMap[reqId].rem = Math.min(localRem, serverRemaining);
+          }
+        } else {
+          countdownMap[reqId] = { rem: serverRemaining, total: total };
+        }
+        var curRem = countdownMap[reqId].rem;
+        var timerEl = document.getElementById("timer-" + reqId);
+        if (timerEl) {
+          timerEl.textContent = "Waiting for a human OK. Expires in " + curRem + " s.";
+        }
+        var barFill = card.querySelector(".bar i");
+        if (barFill) {
+          barFill.style.setProperty("--p", String(curRem / total));
+        }
+        return;
+      }
+
+      countdownMap[reqId] = { rem: serverRemaining, total: total };
+
+      var barFillNew = h("i");
+      barFillNew.style.setProperty("--p", String(serverRemaining / total));
+      var bar = h("div", { class: "bar" }, barFillNew);
 
       var timerText = h("p", {
         class: "mono",
         id: "timer-" + reqId,
-        text: "Waiting for a human OK. Expires in " + remaining + " s."
+        text: "Waiting for a human OK. Expires in " + serverRemaining + " s."
       });
-
-      var plainDesc = p.plain_summary || ("Operation '" + tool.replace(/_/g, " ") + "' held for supervisor confirmation.");
 
       var rawArgs = (p.args && typeof p.args === "object" && !Array.isArray(p.args)) ? p.args : {};
       var argKeys = Object.keys(rawArgs).slice(0, 6);
@@ -73,9 +106,9 @@
         : [h("div", { class: "mono", text: "No parameters" })];
       var argsBox = h("div", null, argLines);
 
-      var card = h("div", { class: "approve", id: "approve-card-" + reqId },
+      card = h("div", { class: "approve", id: "approve-card-" + reqId },
         h("div", { class: "flex justify-between items-center" },
-          h("h3", { text: tool.replace(/_/g, " ") }),
+          h("h3", { text: titleText }),
           timerText
         ),
         h("p", { text: plainDesc }),
@@ -96,6 +129,15 @@
       );
 
       container.append(card);
+    });
+
+    var existingCards = container.querySelectorAll(".approve");
+    existingCards.forEach(function (c) {
+      var id = c.id.replace("approve-card-", "");
+      if (!currentIds[id]) {
+        delete countdownMap[id];
+        c.remove();
+      }
     });
   }
 

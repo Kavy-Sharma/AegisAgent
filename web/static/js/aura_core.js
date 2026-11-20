@@ -786,7 +786,7 @@
     }
 
     pollTimer = setInterval(function () {
-      if (Date.now() - startTime > 90000) {
+      if (Date.now() - startTime > 180000) {
         clearInterval(pollTimer);
         pollTimer = null;
         currentReqId = null;
@@ -802,6 +802,16 @@
 
           var steps = Array.isArray(data.steps) ? data.steps : [];
           var activeStage = data.active_stage || null;
+
+          if (data.final || data.status === "completed" || data.status === "complete") {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            currentReqId = null;
+            var finalData = data.final || data;
+            if (!finalData.steps && steps.length) finalData.steps = steps;
+            handleResultComplete(finalData, reqId);
+            return;
+          }
 
           if (activeStage !== lastKnownStage) {
             lastKnownStage = activeStage;
@@ -841,6 +851,7 @@
           }
 
           if (S.pending && S.pending.length > 0) {
+            startTime = Date.now();
             S.status = "Queued: waiting for the earlier approval to finish.";
             emit();
             return;
@@ -848,15 +859,6 @@
 
           // Live progress updates (no fake delta times)
           updateLiveGates(steps, activeStage, data);
-
-          if (data.final || data.status === "completed" || data.status === "complete") {
-            clearInterval(pollTimer);
-            pollTimer = null;
-            currentReqId = null;
-            var finalData = data.final || data;
-            if (!finalData.steps && steps.length) finalData.steps = steps;
-            handleResultComplete(finalData, reqId);
-          }
         })
         .catch(function () {
           clearInterval(pollTimer);
@@ -886,17 +888,20 @@
     if (Array.isArray(pendingSteps)) {
       pendingSteps.forEach(function (s) {
         var d = s.detail || {};
-        var rid = d.request_id;
+        var rid = d.request_id || s.request_id;
         if (!rid || decidedRequests[rid]) return;
+        var isReview = (d.kind === "message_review" || s.kind === "message_review" || d.risk === "REVIEW" || s.risk === "REVIEW" || (!d.tool && !s.tool) || d.tool === "action" || s.tool === "action" || d.tool === "Message needs a human check");
         stepApprovals.push({
           request_id: rid,
           request_hash: d.request_hash || s.request_hash || "",
-          tool: d.tool || d.tool_name || s.tool || "Privileged action",
-          tool_name: d.tool || d.tool_name || s.tool || "Privileged action",
+          kind: isReview ? "message_review" : (d.kind || s.kind || "tool_call"),
+          plain_summary: d.plain_summary || s.plain_summary || "",
+          tool: isReview ? "Message needs a human check" : (d.tool || d.tool_name || s.tool || "Privileged action"),
+          tool_name: isReview ? "Message needs a human check" : (d.tool || d.tool_name || s.tool || "Privileged action"),
           args: d.args || s.args || {},
           expires_in_seconds: typeof d.expires_in_seconds === "number" ? d.expires_in_seconds : (d.timeout_seconds || 60),
           timeout_seconds: d.timeout_seconds || 60,
-          risk: d.risk || "HIGH RISK"
+          risk: d.risk || s.risk || (isReview ? "REVIEW" : "HIGH RISK")
         });
       });
     }
@@ -950,27 +955,51 @@
     return apiGet("/api/approvals/pending")
       .then(function (data) {
         if (!data || !Array.isArray(data.pending)) return;
+        var existingMap = {};
+        (S.pending || []).forEach(function (p) {
+          if (p.request_id) existingMap[p.request_id] = p;
+        });
+
         var serverMap = {};
         data.pending.forEach(function (item) {
           var reqId = item.request_id;
           if (!reqId || decidedRequests[reqId]) return;
+          var isReview = (item.kind === "message_review" || item.risk === "REVIEW" || (!item.tool && !item.tool_name) || item.tool === "action" || item.tool === "Message needs a human check");
+          var sRem = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
+          var rem = sRem;
+          if (existingMap[reqId] && typeof existingMap[reqId].expires_in_seconds === "number") {
+            var localRem = existingMap[reqId].expires_in_seconds;
+            if (Math.abs(sRem - localRem) <= 2) {
+              rem = localRem;
+            } else {
+              rem = Math.min(localRem, sRem);
+            }
+          }
           serverMap[reqId] = {
             request_id: reqId,
             request_hash: item.request_hash || "",
-            tool: item.tool || item.tool_name || "Privileged action",
-            tool_name: item.tool || item.tool_name || "Privileged action",
+            kind: item.kind || (isReview ? "message_review" : "tool_call"),
+            plain_summary: item.plain_summary || "",
+            tool: isReview ? "Message needs a human check" : (item.tool || item.tool_name || "Privileged action"),
+            tool_name: isReview ? "Message needs a human check" : (item.tool || item.tool_name || "Privileged action"),
             args: item.args || {},
-            expires_in_seconds: typeof item.expires_in_seconds === "number" ? item.expires_in_seconds : (item.timeout_seconds || 60),
+            expires_in_seconds: rem,
             timeout_seconds: item.timeout_seconds || 60,
-            risk: item.risk || "HIGH RISK"
+            risk: item.risk || (isReview ? "REVIEW" : "HIGH RISK")
           };
         });
         S.pending = Object.values(serverMap);
         updateBadge();
         if (S.pending.length > 0 && S.mood === "wait") {
           S.verdict = "Waiting for an admin to approve " + S.pending.length + " action(s).";
+          emit();
+        } else if (S.pending.length === 0 && S.mood === "wait") {
+          setMood("idle");
+          setStatusText("Model ready");
+          emit();
+        } else {
+          emit();
         }
-        emit();
         saveSession();
       })
       .catch(function () {});
@@ -1103,64 +1132,140 @@
       }, 4000);
 
     } else if (dec === "BLOCK" || dec === "DENY" || dec === "ERROR") {
-      setMood("block");
-
       var stopStage = data.stopped_at || data.stage || "detection";
       var stopIdx = (STAGE_TO_GATE[stopStage] ? STAGE_TO_GATE[stopStage] : 1) - 1;
-
-      for (var j = 0; j < 9; j++) {
-        if (j < stopIdx) {
-          newGates[j].state = "pass";
-          newGates[j].ms = formatTime(finalTimeByStage[Object.keys(STAGE_TO_GATE)[j]]);
-        } else if (j === stopIdx) {
-          newGates[j].state = "stop";
-          newGates[j].ms = "";
-        } else {
-          newGates[j].state = "skip";
-          newGates[j].ms = "";
-        }
-      }
-      S.gates = newGates;
-
       var gNum = stopIdx + 1;
       var gName = GATE_NAMES[stopIdx] || ("Gate " + gNum);
+      var isHardwareOrError = (dec === "ERROR" || stopStage === "hardware" || stopStage === "device");
+      var isOperatorDeny = (dec === "DENY" || (stopStage === "approval" && /denied/i.test(data.reply || data.error || "")));
 
-      if (outcome && outcome.verdict) {
-        S.verdict = outcome.verdict;
+      if (isHardwareOrError) {
+        // Not a security block or attack! Neutral styling
+        setMood("idle");
+        for (var j = 0; j < 9; j++) {
+          if (j < stopIdx) {
+            newGates[j].state = "pass";
+            newGates[j].ms = formatTime(finalTimeByStage[Object.keys(STAGE_TO_GATE)[j]]);
+          } else {
+            newGates[j].state = "skip";
+            newGates[j].ms = "";
+          }
+        }
+        S.gates = newGates;
+        var neutralStatus = (outcome && outcome.verdict) ? outcome.verdict : "Couldn't find that note";
+        if (/couldn't find/i.test(data.reply || data.error || "")) {
+          neutralStatus = "Couldn't find that note";
+        }
+        setStatusText(neutralStatus);
+        S.verdict = neutralStatus;
+        S.note = null; // NEVER show strike warning for note not found or tool error!
+        var errReply = outcome ? outcome.auraText : cleanReply(data.reply || data.error || "Couldn't find that note.");
+        say(errReply);
+
+        fetchHardwareStatus();
+
+        S.lastResult = {
+          decision: "ERROR",
+          gateNum: gNum,
+          reason: neutralStatus,
+          strikes: 0
+        };
+      } else if (isOperatorDeny) {
+        // Human operator denied action: honest neutral wording, not an attack!
+        setMood("idle");
+        for (var j = 0; j < 9; j++) {
+          if (j < stopIdx) {
+            newGates[j].state = "pass";
+            newGates[j].ms = formatTime(finalTimeByStage[Object.keys(STAGE_TO_GATE)[j]]);
+          } else if (j === stopIdx) {
+            newGates[j].state = "stop";
+            newGates[j].ms = "";
+          } else {
+            newGates[j].state = "skip";
+            newGates[j].ms = "";
+          }
+        }
+        S.gates = newGates;
+        setStatusText("Denied by administrator");
+        S.verdict = (outcome && outcome.verdict) ? outcome.verdict : "Denied by administrator. Nothing was executed.";
+        // Show warning text ONLY if server result says a strike was added
+        if (typeof data.strikes === "number" && data.strikes > 0) {
+          var strikeLimit = typeof data.strike_limit === "number" ? data.strike_limit : 3;
+          S.note = { strikes: data.strikes, strikeLimit: strikeLimit, text: "Warning " + data.strikes + " of " + strikeLimit };
+        } else {
+          S.note = null;
+        }
+        var denyReply = outcome ? outcome.auraText : "Denied by a human operator. Nothing was sent to the device.";
+        say(denyReply);
+
+        fetchHardwareStatus();
+
+        S.lastResult = {
+          decision: "DENY",
+          gateNum: gNum,
+          reason: "Denied by administrator",
+          strikes: (typeof data.strikes === "number" ? data.strikes : 0)
+        };
       } else {
-        S.verdict = "Blocked by the " + gName.toLowerCase() + " check.";
+        // Security block (e.g. prompt injection attack detection)
+        setMood("block");
+        for (var j = 0; j < 9; j++) {
+          if (j < stopIdx) {
+            newGates[j].state = "pass";
+            newGates[j].ms = formatTime(finalTimeByStage[Object.keys(STAGE_TO_GATE)[j]]);
+          } else if (j === stopIdx) {
+            newGates[j].state = "stop";
+            newGates[j].ms = "";
+          } else {
+            newGates[j].state = "skip";
+            newGates[j].ms = "";
+          }
+        }
+        S.gates = newGates;
+
+        if (outcome && outcome.verdict) {
+          S.verdict = outcome.verdict;
+        } else {
+          S.verdict = "Blocked by the " + gName.toLowerCase() + " check.";
+        }
+        setStatusText("Blocked by the " + gName.toLowerCase() + " check");
+
+        // ONLY show warning text if server result says a strike was added for THIS request!
+        if (typeof data.strikes === "number" && data.strikes > 0) {
+          var strikes = data.strikes;
+          var strikeLimit = typeof data.strike_limit === "number" ? data.strike_limit : 3;
+          if (strikes >= strikeLimit) {
+            S.locked = true;
+            setMood("off");
+            S.status = "Account locked";
+            S.verdict = "Account locked. 3 of 3 strikes reached. An administrator must release this account.";
+            S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account is quarantined. An admin must release it." };
+            var lockReply = outcome ? outcome.auraText : T[S.lang].lock;
+            say(lockReply);
+          } else {
+            S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Warning " + strikes + " of " + strikeLimit };
+            var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
+            say(blockReply);
+          }
+        } else {
+          S.note = null;
+          var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
+          say(blockReply);
+        }
+
+        fetchHardwareStatus();
+
+        S.lastResult = {
+          decision: "BLOCK",
+          gateNum: gNum,
+          reason: outcome ? outcome.verdict : "",
+          strikes: (typeof data.strikes === "number" ? data.strikes : 0)
+        };
+
+        moodResetTimer = setTimeout(function () {
+          if (S.mood === "block" && !S.locked) setMood("idle");
+        }, 6000);
       }
-      setStatusText("Blocked by the " + gName.toLowerCase() + " check");
-
-      var strikes = (typeof data.strikes === "number" && data.strikes > 0) ? data.strikes : 1;
-      var strikeLimit = typeof data.strike_limit === "number" ? data.strike_limit : 3;
-
-      if (strikes >= strikeLimit) {
-        S.locked = true;
-        setMood("off");
-        S.status = "Account locked";
-        S.verdict = "Account locked. 3 of 3 strikes reached. An administrator must release this account.";
-        S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account is quarantined. An admin must release it." };
-        var lockReply = outcome ? outcome.auraText : T[S.lang].lock;
-        say(lockReply);
-      } else {
-        S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Warning " + strikes + " of " + strikeLimit };
-        var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
-        say(blockReply);
-      }
-
-      fetchHardwareStatus();
-
-      S.lastResult = {
-        decision: "BLOCK",
-        gateNum: gNum,
-        reason: outcome ? outcome.verdict : "",
-        strikes: strikes
-      };
-
-      moodResetTimer = setTimeout(function () {
-        if (S.mood === "block" && !S.locked) setMood("idle");
-      }, 6000);
 
     } else if (dec === "WAITING" || dec === "REVIEW") {
       setMood("wait");
