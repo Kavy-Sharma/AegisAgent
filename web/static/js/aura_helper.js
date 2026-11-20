@@ -126,86 +126,121 @@
      -------------------------------------------------------------------------- */
   function renderPodApprovals(state) {
     if (!dom.podAppr) return;
-    dom.podAppr.textContent = "";
 
-    if (!state.pending || !state.pending.length) {
+    var pending = (state && Array.isArray(state.pending)) ? state.pending : [];
+    if (!pending.length) {
+      dom.podAppr.textContent = "";
       return;
     }
 
-    state.pending.forEach(function (item) {
-      var card = document.createElement("div");
-      card.className = "as-ap";
+    var currentIds = {};
+    pending.forEach(function (item) {
+      var rid = item.request_id;
+      if (!rid) return;
+      currentIds[rid] = true;
 
-      var row = document.createElement("div");
-      row.className = "as-r";
-
-      var title = document.createElement("b");
-      title.textContent = (item.tool_name || item.tool || "Privileged action").replace(/_/g, " ");
-
+      var card = dom.podAppr.querySelector('.as-ap[data-req-id="' + rid + '"]');
       var remSecs = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
-      var time = document.createElement("em");
-      time.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
 
-      row.appendChild(title);
-      row.appendChild(time);
+      if (!card) {
+        card = document.createElement("div");
+        card.className = "as-ap";
+        card.setAttribute("data-req-id", rid);
 
-      var argsBox = document.createElement("div");
-      argsBox.className = "as-args mono";
-      var rawArgs = (item.args && typeof item.args === "object" && !Array.isArray(item.args)) ? item.args : {};
-      var argKeys = Object.keys(rawArgs);
-      if (argKeys.length) {
-        var parts = argKeys.map(function (k) {
-          var val = rawArgs[k];
-          var vStr = (val !== null && typeof val === "object") ? JSON.stringify(val) : String(val == null ? "" : val);
-          return k + ": " + vStr;
-        });
-        argsBox.textContent = parts.join(", ");
+        var row = document.createElement("div");
+        row.className = "as-r";
+
+        var title = document.createElement("b");
+        title.className = "as-ap-title";
+        title.textContent = (item.tool_name || item.tool || "Privileged action").replace(/_/g, " ");
+
+        var time = document.createElement("em");
+        time.className = "as-ap-t";
+        time.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
+
+        row.appendChild(title);
+        row.appendChild(time);
+
+        var argsBox = document.createElement("div");
+        argsBox.className = "as-args mono";
+        var rawArgs = (item.args && typeof item.args === "object" && !Array.isArray(item.args)) ? item.args : {};
+        var argKeys = Object.keys(rawArgs);
+        if (argKeys.length) {
+          var parts = argKeys.map(function (k) {
+            var val = rawArgs[k];
+            var vStr = (val !== null && typeof val === "object") ? JSON.stringify(val) : String(val == null ? "" : val);
+            return k + ": " + vStr;
+          });
+          argsBox.textContent = parts.join(", ");
+        } else {
+          argsBox.textContent = "No parameters";
+        }
+
+        var bar = document.createElement("div");
+        bar.className = "as-bar";
+        var barInner = document.createElement("i");
+        bar.appendChild(barInner);
+
+        card.appendChild(row);
+        card.appendChild(argsBox);
+        card.appendChild(bar);
+
+        if (state.role === "admin") {
+          var btns = document.createElement("div");
+          btns.className = "as-btns";
+
+          var approveBtn = document.createElement("button");
+          approveBtn.type = "button";
+          approveBtn.className = "as-btn as-go";
+          approveBtn.textContent = "Approve";
+          if (remSecs <= 0) approveBtn.disabled = true;
+          approveBtn.addEventListener("click", function () {
+            AuraCore.decideApproval(item.request_id, item.request_hash, true);
+          });
+
+          var denyBtn = document.createElement("button");
+          denyBtn.type = "button";
+          denyBtn.className = "as-btn as-stop";
+          denyBtn.textContent = "Deny";
+          if (remSecs <= 0) denyBtn.disabled = true;
+          denyBtn.addEventListener("click", function () {
+            AuraCore.decideApproval(item.request_id, item.request_hash, false);
+          });
+
+          btns.appendChild(approveBtn);
+          btns.appendChild(denyBtn);
+          card.appendChild(btns);
+        } else {
+          var guestNotice = document.createElement("div");
+          guestNotice.className = "as-muted";
+          guestNotice.textContent = "Waiting for an administrator to review this action...";
+          card.appendChild(guestNotice);
+        }
+
+        dom.podAppr.appendChild(card);
       } else {
-        argsBox.textContent = "No parameters";
+        var timeEl = card.querySelector(".as-ap-t");
+        if (timeEl) {
+          timeEl.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
+        }
+        var approveBtn = card.querySelector(".as-btn.as-go");
+        if (approveBtn) {
+          approveBtn.disabled = remSecs <= 0;
+        }
+        var denyBtn = card.querySelector(".as-btn.as-stop, .as-btn");
+        if (denyBtn && !denyBtn.classList.contains("as-go")) {
+          denyBtn.disabled = remSecs <= 0;
+        }
       }
+    });
 
-      var bar = document.createElement("div");
-      bar.className = "as-bar";
-      var barInner = document.createElement("i");
-      bar.appendChild(barInner);
-
-      card.appendChild(row);
-      card.appendChild(argsBox);
-      card.appendChild(bar);
-
-      if (state.role === "admin") {
-        var btns = document.createElement("div");
-        btns.className = "as-btns";
-
-        var approveBtn = document.createElement("button");
-        approveBtn.type = "button";
-        approveBtn.className = "as-btn as-go";
-        approveBtn.textContent = "Approve";
-        if (remSecs <= 0) approveBtn.disabled = true;
-        approveBtn.addEventListener("click", function () {
-          AuraCore.decideApproval(item.request_id, item.request_hash, true);
-        });
-
-        var denyBtn = document.createElement("button");
-        denyBtn.type = "button";
-        denyBtn.className = "as-btn";
-        denyBtn.textContent = "Deny";
-        if (remSecs <= 0) denyBtn.disabled = true;
-        denyBtn.addEventListener("click", function () {
-          AuraCore.decideApproval(item.request_id, item.request_hash, false);
-        });
-
-        btns.appendChild(approveBtn);
-        btns.appendChild(denyBtn);
-        card.appendChild(btns);
-      } else {
-        var guestNotice = document.createElement("div");
-        guestNotice.className = "as-muted";
-        guestNotice.textContent = "Waiting for an administrator to review this action...";
-        card.appendChild(guestNotice);
+    var existingCards = Array.from(dom.podAppr.querySelectorAll(".as-ap"));
+    existingCards.forEach(function (c) {
+      var rid = c.getAttribute("data-req-id");
+      if (rid && !currentIds[rid]) {
+        if (typeof c.remove === "function") c.remove();
+        else if (c.parentNode) c.parentNode.removeChild(c);
       }
-
-      dom.podAppr.appendChild(card);
     });
   }
 

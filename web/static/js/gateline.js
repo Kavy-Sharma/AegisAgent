@@ -110,8 +110,9 @@
           { text: "The layer was not recorded for this older entry." }
         ];
       }
+      var cleanName = (name === "Device (simulated)") ? "device check" : (name.toLowerCase() + " check");
       return [
-        { text: "Stopped at " + name + ". ", tone: "stop" },
+        { text: "Blocked by the " + cleanName + ". ", tone: "stop" },
         { text: plain }
       ];
     }

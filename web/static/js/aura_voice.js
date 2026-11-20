@@ -254,7 +254,14 @@
     expired: function () {
       return "The approval request timed out. Nothing was sent to the device.";
     },
-    error: function () {
+    error: function (data) {
+      if (data) {
+        var msg = data.error || data.reply || (data.tool_result && data.tool_result.text) || (data.reason && typeof data.reason === "string" ? data.reason : "");
+        if (msg && typeof msg === "string") {
+          var cleanMsg = cleanChatReply(msg);
+          if (cleanMsg) return cleanMsg;
+        }
+      }
       return "There was an issue communicating with the smart home device.";
     },
     locked: function () {
@@ -296,7 +303,16 @@
     approved: function () { return "Approved by administrator. Action dispatched to device."; },
     denied: function () { return "Denied by administrator. Nothing was executed."; },
     expired: function () { return "Approval timed out. Nothing was executed."; },
-    error: function () { return "Device communication error. Hardware unreachable."; },
+    error: function (data) {
+      if (data) {
+        var msg = data.error || data.reply || (data.tool_result && data.tool_result.text) || (data.reason && typeof data.reason === "string" ? data.reason : "");
+        if (msg && typeof msg === "string") {
+          var cleanMsg = cleanChatReply(msg);
+          if (cleanMsg) return cleanMsg;
+        }
+      }
+      return "Device communication error. Hardware unreachable.";
+    },
     locked: function () { return "Account locked. An administrator must release this account."; },
     offline: function () { return "Simulation mode active."; }
   };
@@ -318,9 +334,16 @@
     }
     if (dec === "BLOCK") {
       var stop = String(payload.stopped_at || payload.stage || "detection").toLowerCase();
+      var reason = String(payload.reason || payload.error || "").toLowerCase();
       var strikes = payload.strikes || 1;
       var limit = payload.strike_limit || 3;
       if (strikes >= limit || payload.locked) return "locked";
+      if (stop === "approval") {
+        if (reason.indexOf("timed out") !== -1 || reason.indexOf("expired") !== -1) {
+          return "expired";
+        }
+        return "denied";
+      }
       if (stop === "detection" || stop === "quarantine") return "blocked_detection";
       if (stop === "intent" || stop === "intent_lock") return "blocked_intent";
       if (stop === "llm" || stop === "model") return "blocked_model";
@@ -352,21 +375,30 @@
     };
   }
 
+  var currentSpokenText = "";
   function speakPlain(text, onEnd) {
     if (!text || typeof window === "undefined" || !window.speechSynthesis) return;
     try {
-      window.speechSynthesis.cancel();
       var clean = formatNaturalUnits(cleanSpokenText(text));
       if (!clean) return;
+      if (window.speechSynthesis.speaking && currentSpokenText === clean) {
+        return;
+      }
+      window.speechSynthesis.cancel();
+      currentSpokenText = clean;
       var utt = new SpeechSynthesisUtterance(clean);
       var v = pickVoice("en");
       if (v) utt.voice = v;
       utt.rate = 0.95;
       utt.pitch = 1.0;
-      if (typeof onEnd === "function") {
-        utt.onend = onEnd;
-        utt.onerror = onEnd;
-      }
+      utt.onend = function () {
+        currentSpokenText = "";
+        if (typeof onEnd === "function") onEnd();
+      };
+      utt.onerror = function () {
+        currentSpokenText = "";
+        if (typeof onEnd === "function") onEnd();
+      };
       window.speechSynthesis.speak(utt);
     } catch (e) {}
   }

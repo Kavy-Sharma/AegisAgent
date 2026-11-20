@@ -322,9 +322,10 @@
 
   function renderApprovals(state) {
     if (!dom.appr || !dom.apCard) return;
-    dom.appr.textContent = "";
 
-    if (!state.pending || !state.pending.length) {
+    var pending = (state && Array.isArray(state.pending)) ? state.pending : [];
+    if (!pending.length) {
+      dom.appr.textContent = "";
       var emptyMsg = document.createElement("div");
       emptyMsg.className = "as-muted";
       emptyMsg.textContent = "Nothing waiting. Risky actions appear here.";
@@ -333,71 +334,110 @@
       return;
     }
 
+    var emptyEl = dom.appr.querySelector(".as-muted");
+    if (emptyEl) {
+      if (typeof emptyEl.remove === "function") emptyEl.remove();
+      else if (emptyEl.parentNode) emptyEl.parentNode.removeChild(emptyEl);
+    }
     dom.apCard.classList.add("as-on");
 
-    state.pending.forEach(function (item) {
-      var card = document.createElement("div");
-      card.className = "as-ap";
+    var currentIds = {};
+    pending.forEach(function (item) {
+      var rid = item.request_id;
+      if (!rid) return;
+      currentIds[rid] = true;
 
-      var row = document.createElement("div");
-      row.className = "as-r";
-
-      var title = document.createElement("b");
-      title.textContent = item.tool_name || item.tool || "Privileged action";
-
+      var card = dom.appr.querySelector('.as-ap[data-req-id="' + rid + '"]');
       var remSecs = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
-      var time = document.createElement("em");
-      time.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
 
-      row.appendChild(title);
-      row.appendChild(time);
+      if (!card) {
+        card = document.createElement("div");
+        card.className = "as-ap";
+        card.setAttribute("data-req-id", rid);
 
-      var argsEl = document.createElement("div");
-      argsEl.className = "as-args";
-      argsEl.textContent = formatPlainArgs(item.args);
+        var row = document.createElement("div");
+        row.className = "as-r";
 
-      var bar = document.createElement("div");
-      bar.className = "as-bar";
-      var barInner = document.createElement("i");
-      bar.appendChild(barInner);
+        var title = document.createElement("b");
+        title.className = "as-ap-title";
+        title.textContent = item.tool_name || item.tool || "Privileged action";
 
-      card.appendChild(row);
-      card.appendChild(argsEl);
-      card.appendChild(bar);
+        var time = document.createElement("em");
+        time.className = "as-ap-t";
+        time.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
 
-      if (state.role === "admin") {
-        var btns = document.createElement("div");
-        btns.className = "as-btns";
+        row.appendChild(title);
+        row.appendChild(time);
 
-        var approveBtn = document.createElement("button");
-        approveBtn.type = "button";
-        approveBtn.className = "as-btn as-go";
-        approveBtn.textContent = "Approve";
-        approveBtn.disabled = remSecs <= 0;
-        approveBtn.addEventListener("click", function () {
-          AuraCore.decideApproval(item.request_id, item.request_hash, true);
-        });
+        var argsEl = document.createElement("div");
+        argsEl.className = "as-args";
+        argsEl.textContent = formatPlainArgs(item.args);
 
-        var denyBtn = document.createElement("button");
-        denyBtn.type = "button";
-        denyBtn.className = "as-btn";
-        denyBtn.textContent = "Deny";
-        denyBtn.disabled = remSecs <= 0;
-        denyBtn.addEventListener("click", function () {
-          AuraCore.decideApproval(item.request_id, item.request_hash, false);
-        });
+        var bar = document.createElement("div");
+        bar.className = "as-bar";
+        var barInner = document.createElement("i");
+        bar.appendChild(barInner);
 
-        btns.appendChild(approveBtn);
-        btns.appendChild(denyBtn);
-        card.appendChild(btns);
+        card.appendChild(row);
+        card.appendChild(argsEl);
+        card.appendChild(bar);
+
+        if (state.role === "admin") {
+          var btns = document.createElement("div");
+          btns.className = "as-btns";
+
+          var approveBtn = document.createElement("button");
+          approveBtn.type = "button";
+          approveBtn.className = "as-btn as-go";
+          approveBtn.textContent = "Approve";
+          approveBtn.disabled = remSecs <= 0;
+          approveBtn.addEventListener("click", function () {
+            AuraCore.decideApproval(item.request_id, item.request_hash, true);
+          });
+
+          var denyBtn = document.createElement("button");
+          denyBtn.type = "button";
+          denyBtn.className = "as-btn as-stop";
+          denyBtn.textContent = "Deny";
+          denyBtn.disabled = remSecs <= 0;
+          denyBtn.addEventListener("click", function () {
+            AuraCore.decideApproval(item.request_id, item.request_hash, false);
+          });
+
+          btns.appendChild(approveBtn);
+          btns.appendChild(denyBtn);
+          card.appendChild(btns);
+        } else {
+          var guestNotice = document.createElement("div");
+          guestNotice.className = "as-muted";
+          guestNotice.textContent = "Only an admin can decide.";
+          card.appendChild(guestNotice);
+        }
+
+        dom.appr.appendChild(card);
       } else {
-        var guestNotice = document.createElement("div");
-        guestNotice.className = "as-muted";
-        guestNotice.textContent = "Only an admin can decide.";
-        card.appendChild(guestNotice);
+        var timeEl = card.querySelector(".as-ap-t");
+        if (timeEl) {
+          timeEl.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";
+        }
+        var approveBtn = card.querySelector(".as-btn.as-go");
+        if (approveBtn) {
+          approveBtn.disabled = remSecs <= 0;
+        }
+        var denyBtn = card.querySelector(".as-btn.as-stop, .as-btn");
+        if (denyBtn && !denyBtn.classList.contains("as-go")) {
+          denyBtn.disabled = remSecs <= 0;
+        }
       }
+    });
 
-      dom.appr.appendChild(card);
+    var existingCards = Array.from(dom.appr.querySelectorAll(".as-ap"));
+    existingCards.forEach(function (c) {
+      var rid = c.getAttribute("data-req-id");
+      if (rid && !currentIds[rid]) {
+        if (typeof c.remove === "function") c.remove();
+        else if (c.parentNode) c.parentNode.removeChild(c);
+      }
     });
   }
 

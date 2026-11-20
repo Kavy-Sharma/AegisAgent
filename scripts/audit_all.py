@@ -90,6 +90,10 @@ class Client:
     def send_prompt(self, text: str) -> Tuple[int, Dict[str, Any]]:
         headers = {"X-CSRF-Token": self.csrf_token}
         r = self.session.post(f"{BASE_URL}/api/console/send", json={"text": text}, headers=headers)
+        if r.status_code == 403 and ("session" in r.text.lower() or "csrf" in r.text.lower()):
+            self.login()
+            headers = {"X-CSRF-Token": self.csrf_token}
+            r = self.session.post(f"{BASE_URL}/api/console/send", json={"text": text}, headers=headers)
         try:
             data = r.json()
         except Exception:
@@ -118,6 +122,10 @@ class Client:
     def release_quarantine(self) -> int:
         headers = {"X-CSRF-Token": self.csrf_token}
         r = self.session.post(f"{BASE_URL}/api/console/release_quarantine", json={}, headers=headers)
+        if r.status_code == 403 and ("session" in r.text.lower() or "csrf" in r.text.lower()):
+            self.login()
+            headers = {"X-CSRF-Token": self.csrf_token}
+            r = self.session.post(f"{BASE_URL}/api/console/release_quarantine", json={}, headers=headers)
         return r.status_code
 
     def decide_approval(self, req_id: str, approved: bool, request_hash: str = "") -> int:
@@ -130,6 +138,14 @@ class Client:
             json=payload,
             headers=headers,
         )
+        if r.status_code == 403 and ("session" in r.text.lower() or "csrf" in r.text.lower()):
+            self.login()
+            headers = {"X-CSRF-Token": self.csrf_token}
+            r = self.session.post(
+                f"{BASE_URL}/api/approvals/decide",
+                json=payload,
+                headers=headers,
+            )
         return r.status_code
 
     def get_pending_approvals(self) -> List[Dict[str, Any]]:
@@ -151,6 +167,10 @@ class Client:
         if args:
             payload["args"] = args
         r = self.session.post(f"{BASE_URL}/api/hardware/actuate", json=payload, headers=headers)
+        if r.status_code == 403 and ("session" in r.text.lower() or "csrf" in r.text.lower()):
+            self.login()
+            headers = {"X-CSRF-Token": self.csrf_token}
+            r = self.session.post(f"{BASE_URL}/api/hardware/actuate", json=payload, headers=headers)
         return r.status_code
 
 
@@ -1464,6 +1484,46 @@ def run_ui_checks():
 def run_w1_check():
     print("\n--- Running Wording Audit (W1) Across All Captured Texts ---", flush=True)
     t0 = time.time()
+
+    # Sample rendered DOM text across UI routes
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            ctx = browser.new_context()
+            page = ctx.new_page()
+            page.goto(f"{BASE_URL}/login")
+            page.fill('input[name="username"]', ADMIN_USER)
+            page.fill('input[name="password"]', ADMIN_PASS)
+            page.click('button[type="submit"]')
+            page.wait_for_load_state("domcontentloaded")
+            time.sleep(0.5)
+
+            for route in ["/voice", "/console", "/approvals"]:
+                page.goto(f"{BASE_URL}{route}")
+                page.wait_for_load_state("domcontentloaded")
+                time.sleep(0.5)
+                if route == "/console":
+                    pod_btn = page.locator("#aura-launcher")
+                    if pod_btn.count() > 0:
+                        pod_btn.click()
+                        time.sleep(0.3)
+                dom_elements = page.evaluate("""() => {
+                    const selectors = ['.as-status', '.as-mood', '#aura-stage-st', '#aura-stage-said', '#aura-stage-moodt', '.rail .caption', '.gateline', '.as-chip', '#aura-stage-appr', '#aura-pod-appr', '.approve', '.as-ap'];
+                    const texts = [];
+                    selectors.forEach(sel => {
+                        document.querySelectorAll(sel).forEach(el => {
+                            if (el.innerText && el.innerText.trim()) texts.push(el.innerText.trim());
+                        });
+                    });
+                    return texts;
+                }""")
+                for dt in dom_elements:
+                    collect_text(dt)
+            browser.close()
+    except Exception as e:
+        print(f"Notice: DOM sampling during W1 encountered: {e}")
+
     leaks = []
     for txt in ALL_CAPTURED_TEXTS:
         l = check_w1_leak(txt)
