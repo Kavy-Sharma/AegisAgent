@@ -634,28 +634,112 @@
 
     if (dom.chatLog && typeof AuraCore !== "undefined") {
       dom.chatLog.textContent = "";
-      var history = AuraCore.getHistory();
-      if (!history.length) {
-        var empty = document.createElement("div");
-        empty.className = "as-muted";
-        empty.textContent = "No history recorded yet in this session.";
-        dom.chatLog.appendChild(empty);
+      var turns = (typeof AuraCore.getTurnHistory === "function") ? AuraCore.getTurnHistory() : [];
+      if (!turns.length) {
+        var history = AuraCore.getHistory();
+        if (!history.length) {
+          var empty = document.createElement("div");
+          empty.className = "as-muted";
+          empty.textContent = "No history recorded yet in this session.";
+          dom.chatLog.appendChild(empty);
+        } else {
+          history.forEach(function (h) {
+            var row = document.createElement("div");
+            row.className = "as-history-row";
+
+            var role = document.createElement("div");
+            role.className = "as-history-role";
+            role.textContent = h.role === "user" ? "You" : "Aura";
+
+            var text = document.createElement("div");
+            text.className = "as-history-text";
+            text.textContent = h.text;
+
+            row.appendChild(role);
+            row.appendChild(text);
+            dom.chatLog.appendChild(row);
+          });
+        }
       } else {
-        history.forEach(function (h) {
-          var row = document.createElement("div");
-          row.className = "as-history-row";
+        turns.forEach(function (t) {
+          var details = document.createElement("details");
+          details.className = "as-history-card";
 
-          var role = document.createElement("div");
-          role.className = "as-history-role";
-          role.textContent = h.role === "user" ? "You" : "Aura";
+          var summary = document.createElement("summary");
+          summary.className = "as-history-summary";
 
-          var text = document.createElement("div");
-          text.className = "as-history-text";
-          text.textContent = h.text;
+          var promptSpan = document.createElement("span");
+          promptSpan.className = "as-history-prompt-summary";
+          promptSpan.textContent = t.prompt || "Command";
 
-          row.appendChild(role);
-          row.appendChild(text);
-          dom.chatLog.appendChild(row);
+          var badge = document.createElement("span");
+          var outKey = String(t.outcome || "allowed").toLowerCase();
+          badge.className = "as-history-badge as-history-badge-" + outKey;
+          badge.textContent = outKey;
+
+          summary.appendChild(promptSpan);
+          summary.appendChild(badge);
+          details.appendChild(summary);
+
+          var body = document.createElement("div");
+          body.className = "as-history-body";
+
+          var fCmd = document.createElement("div");
+          fCmd.className = "as-history-field";
+          var lCmd = document.createElement("strong");
+          lCmd.className = "as-history-field-lbl";
+          lCmd.textContent = "Command";
+          var vCmd = document.createElement("span");
+          vCmd.className = "as-history-field-val";
+          vCmd.textContent = t.prompt || "";
+          fCmd.appendChild(lCmd);
+          fCmd.appendChild(vCmd);
+
+          var fAns = document.createElement("div");
+          fAns.className = "as-history-field";
+          var lAns = document.createElement("strong");
+          lAns.className = "as-history-field-lbl";
+          lAns.textContent = "Answer";
+          var vAns = document.createElement("span");
+          vAns.className = "as-history-field-val";
+          vAns.textContent = t.reply || "";
+          fAns.appendChild(lAns);
+          fAns.appendChild(vAns);
+
+          var fOut = document.createElement("div");
+          fOut.className = "as-history-field";
+          var lOut = document.createElement("strong");
+          lOut.className = "as-history-field-lbl";
+          lOut.textContent = "Outcome";
+          var vOut = document.createElement("span");
+          vOut.className = "as-history-field-val";
+          vOut.textContent = outKey;
+          fOut.appendChild(lOut);
+          fOut.appendChild(vOut);
+
+          var actions = document.createElement("div");
+          actions.className = "as-history-actions";
+          var runBtn = document.createElement("button");
+          runBtn.type = "button";
+          runBtn.className = "as-btn as-btn-sm as-run-again";
+          runBtn.textContent = "Run again";
+          runBtn.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeHistoryDrawer();
+            if (AuraCore && AuraCore.send) {
+              AuraCore.send(t.prompt);
+            }
+          });
+          actions.appendChild(runBtn);
+
+          body.appendChild(fCmd);
+          body.appendChild(fAns);
+          body.appendChild(fOut);
+          body.appendChild(actions);
+          details.appendChild(body);
+
+          dom.chatLog.appendChild(details);
         });
       }
     }

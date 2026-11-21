@@ -90,6 +90,9 @@
 
   function formatHumanActionTitle(toolName, toolArgs) {
     var args = toolArgs || {};
+    if (toolName === "Message needs a human check" || toolName === "message_review") {
+      return "Message needs a human check";
+    }
     if (toolName === "unlock_door") {
       return "Unlock the front door";
     }
@@ -117,6 +120,7 @@
     var barFill = h("i");
     var bar = h("div", { class: "bar" }, barFill);
     var label = h("p", { text: "Waiting for a human OK. Expires in 60 s." });
+    var isReview = (toolName === "Message needs a human check" || toolName === "message_review" || (toolName && toolName.indexOf("human check") !== -1));
     var humanTitle = formatHumanActionTitle(toolName, toolArgs);
     var actionHeader = h("div", { class: "approve-title" },
       h("strong", { text: humanTitle })
@@ -130,9 +134,12 @@
       h("summary", { class: "font-sm mono text-muted", text: "Details" }),
       h("pre", { class: "mono font-sm", text: rawJson })
     );
+    var descElem = isReview
+      ? h("p", { class: "approve-desc", text: "This message looked suspicious. Approve to let it continue, or deny to stop it." })
+      : detailsElem;
     var card = h("div", { class: "approve" },
       actionHeader,
-      detailsElem,
+      descElem,
       label,
       bar
     );
@@ -151,8 +158,8 @@
       card.className = "approve " + (ok ? "ok" : "stop");
       card.append(h("p", {
         text: ok
-          ? "Approved by supervisor. Dispatching action…"
-          : (isTimeout ? "Timed out. Nothing was executed." : "Denied by supervisor. Nothing was executed.")
+          ? (isReview ? "Approved. Continuing request check…" : "Approved by administrator. Dispatching action…")
+          : (isTimeout ? "Approval expired. Nothing was sent to the device." : "Denied by administrator. Nothing was executed.")
       }));
 
       if (!fromExternal) {
@@ -189,13 +196,11 @@
 
     card.append(btns);
     container.append(card);
-    barFill.style.setProperty("--p", "1");
     scrollThreadToBottom();
 
     cardCountdown = setInterval(function () {
       secs--;
       label.textContent = "Waiting for a human OK. Expires in " + secs + " s.";
-      barFill.style.setProperty("--p", String(Math.max(0, secs) / 60));
       if (secs <= 0) {
         if (cardCountdown) {
           clearInterval(cardCountdown);
@@ -227,16 +232,17 @@
         clear(card);
         if (finalDec === "ALLOW" && !isNotDone) {
           card.className = "approve ok";
-          card.append(h("p", { text: "Approved by supervisor. Action dispatched." }));
+          card.append(h("p", { text: "Approved by administrator. Action dispatched." }));
         } else if (finalDec === "ERROR" || isNotDone) {
           card.className = "approve stop";
           card.append(h("p", { text: finalText || "Device could not be reached. Nothing was changed." }));
         } else {
           card.className = "approve stop";
+          var isExp = (finalText && /timed?\s*out|expired/i.test(finalText));
           card.append(h("p", {
-            text: (finalText && /timed?\s*out|expired/i.test(finalText))
-              ? "Timed out. Nothing was executed."
-              : "Denied by supervisor. Nothing was executed."
+            text: isExp
+              ? "Approval expired. Nothing was sent to the device."
+              : "Denied by administrator. Nothing was executed."
           }));
         }
       }
@@ -423,7 +429,7 @@
           }
           lastTickMs = now;
 
-          if (waitBudgetMs > MODEL_TIMEOUT_MS || (postApprovalStartMs && (now - postApprovalStartMs > 25000))) {
+          if (waitBudgetMs > MODEL_TIMEOUT_MS || (postApprovalStartMs && (now - postApprovalStartMs > 90000))) {
             failWithTimeout("No answer from the model. Try again.", "Timed out waiting for response.");
             return;
           }
@@ -438,9 +444,14 @@
           var activeStage = pollRes.active_stage || null;
           var activeGate = (typeof pollRes.active_gate === "number") ? pollRes.active_gate : -1;
 
+          // As long as steps are progressing or activeStage is valid, reset wait budget
+          if (steps.length > 0 || activeStage) {
+            waitBudgetMs = 0;
+          }
+
           // Check if any active approval card was decided externally via poll steps
           steps.forEach(function (s) {
-            if (s.stage === "approval" && (s.status === "pass" || s.status === "ok" || s.status === "allow" || s.status === "deny" || s.status === "block")) {
+            if ((s.stage === "approval" || s.stage === "detection") && (s.status === "pass" || s.status === "ok" || s.status === "allow" || s.status === "deny" || s.status === "block")) {
               var detail = s.detail || {};
               var appId = detail.request_id || reqId;
               if (activeApprovalCards[appId]) {
@@ -450,15 +461,63 @@
             }
           });
 
-          // Check if waiting for human approval
+          // Check if waiting for human approval (either review hold or tool approval)
           var pendingSteps = steps.filter(function (s) {
-            return s.stage === "approval" && (s.status === "running" || s.status === "review" || s.status === "hold");
+            return (s.stage === "approval" || s.stage === "detection") &&
+                   (s.status === "running" || s.status === "review" || s.status === "hold");
           });
-          if (!final && (pendingSteps.length > 0 || activeStage === "approval")) {
+
+          var seenAppIds = {};
+          var pendingItems = [];
+          pendingSteps.forEach(function (s, idx) {
+            var detail = s.detail || {};
+            var isRev = (s.stage === "detection" || s.status === "review" || detail.kind === "message_review" || (detail.tool && detail.tool.indexOf("human check") !== -1));
+            if (detail.request_id && detail.request_hash) {
+              var appId = detail.request_id;
+              if (!seenAppIds[appId]) {
+                seenAppIds[appId] = true;
+                pendingItems.push({
+                  appId: appId,
+                  hash: detail.request_hash,
+                  tool: isRev ? "Message needs a human check" : (detail.tool || "action"),
+                  args: detail.args || {},
+                  isReview: isRev
+                });
+              }
+            }
+          });
+
+          var needsPendingCheck = (!final && (activeStage === "approval" || pollRes.active_gate === 6 || pendingSteps.length > 0 || pendingItems.length === 0));
+          if (needsPendingCheck) {
+            if (typeof api !== "undefined" && api.get) {
+              try {
+                var pendingRes = await api.get("/api/approvals/pending");
+                if (pendingRes && Array.isArray(pendingRes.pending)) {
+                  pendingRes.pending.forEach(function (item) {
+                    var appId = item.request_id;
+                    if (appId && !seenAppIds[appId]) {
+                      seenAppIds[appId] = true;
+                      var isRev = (item.kind === "message_review" || item.risk === "REVIEW" || item.tool === "Message needs a human check" || (!item.tool && !item.tool_name));
+                      pendingItems.push({
+                        appId: appId,
+                        hash: item.request_hash || "",
+                        tool: isRev ? "Message needs a human check" : (item.tool || item.tool_name || "action"),
+                        args: item.args || {},
+                        isReview: isRev
+                      });
+                    }
+                  });
+                }
+              } catch (e) {
+                // Ignore non-admin 403 or network errors
+              }
+            }
+          }
+
+          if (!final && pendingItems.length > 0) {
             var pendingIds = {};
-            pendingSteps.forEach(function (s, idx) {
-              var detail = s.detail || {};
-              var appId = detail.request_id || (reqId + "_step_" + idx);
+            pendingItems.forEach(function (item) {
+              var appId = item.appId;
               pendingIds[appId] = true;
               if (decidedApprovalCards[appId]) {
                 return;
@@ -468,13 +527,14 @@
                 currentActiveStage = "approval";
                 stopThinkingTicker();
 
+                var gateIndex = item.isReview ? 0 : 6;
                 rail.syncLive({
-                  completedGates: completedGates,
-                  activeGate: 6,
+                  completedGates: item.isReview ? [] : (completedGates.length ? completedGates : [0, 1, 2, 3, 4, 5]),
+                  activeGate: gateIndex,
                   waiting: true,
                   captionParts: [
-                    { text: "Waiting at " + (activeLabels[6] || "Approval") + ". ", tone: "wait" },
-                    { text: "Waiting for human supervisor approval." }
+                    { text: "Waiting at " + (activeLabels[gateIndex] || (item.isReview ? "Detection" : "Approval")) + ". ", tone: "wait" },
+                    { text: item.isReview ? "Message needs a human check. Approve or deny below." : "Waiting for human administrator approval." }
                   ]
                 });
 
@@ -482,9 +542,9 @@
                   agentMsg,
                   rail,
                   appId,
-                  detail.request_hash || "",
-                  detail.tool || "action",
-                  detail.args || {},
+                  item.hash,
+                  item.tool,
+                  item.args,
                   function (ok, timedOut) {
                     decidedApprovalCards[appId] = { ok: ok, timedOut: timedOut };
                     delete activeApprovalCards[appId];
@@ -495,23 +555,33 @@
                     postApprovalStartMs = Date.now();
                     if (!settled) {
                       if (ok) {
-                        currentActiveStage = "hardware";
-                        rail.syncLive({
-                          completedGates: [0, 1, 2, 3, 4, 5, 6],
-                          activeGate: 7,
-                          waiting: false,
-                          captionParts: [{ text: "Dispatching to " + (activeLabels[7] || "Device") + "…" }]
-                        });
+                        if (item.isReview) {
+                          currentActiveStage = "intent";
+                          rail.syncLive({
+                            completedGates: [0],
+                            activeGate: 1,
+                            waiting: false,
+                            captionParts: [{ text: "Approved. Continuing request check…" }]
+                          });
+                        } else {
+                          currentActiveStage = "hardware";
+                          rail.syncLive({
+                            completedGates: [0, 1, 2, 3, 4, 5, 6],
+                            activeGate: 7,
+                            waiting: false,
+                            captionParts: [{ text: "Dispatching to " + (activeLabels[7] || "Device") + "…" }]
+                          });
+                        }
                       } else {
                         approvalResolvedStop = true;
                         currentActiveStage = "approval";
                         rail.settle({
                           kind: "stop",
-                          stop: 6,
+                          stop: item.isReview ? 0 : 6,
                           say: timedOut
-                            ? "Timed out. Nobody answered in 60 s, so the request failed closed."
-                            : "Denied by supervisor. Nothing was executed.",
-                          why: timedOut ? "Approval deadline expired." : "Supervisor declined authorization."
+                            ? "Approval expired. Nothing was sent to the device."
+                            : "Denied by administrator. Nothing was executed.",
+                          why: timedOut ? "Approval deadline expired." : "Administrator declined authorization."
                         });
                       }
                     }
@@ -529,7 +599,7 @@
               }
             });
 
-            if (Object.keys(activeApprovalCards).length === 0 && pendingSteps.length === 0) {
+            if (Object.keys(activeApprovalCards).length === 0 && pendingItems.length === 0) {
               waitingForApproval = false;
             }
           } else if (!final && !waitingForApproval && !approvalResolvedStop) {
@@ -547,11 +617,12 @@
             } else {
               stopThinkingTicker();
               if (activeGate >= 0 || completedGates.length > 0) {
+                var dispGate = activeGate >= 0 ? activeGate : (completedGates.length ? completedGates[completedGates.length - 1] + 1 : 0);
                 rail.syncLive({
                   completedGates: completedGates,
-                  activeGate: activeGate,
+                  activeGate: dispGate,
                   waiting: false,
-                  captionParts: _stageCaption(activeLabels, activeGate, activeStage, 0)
+                  captionParts: _stageCaption(activeLabels, dispGate, activeStage, 0)
                 });
               }
             }
@@ -603,7 +674,13 @@
             var why = final.error || trText || (isAllow && !isNotDone ? "All nine gates passed." : "Stopped by security policy.");
 
             var rawErr = String(final.error || final.reply || trText || "");
-            if (/SESSION QUARANTINED/i.test(rawErr)) {
+            if (final.timed_out || /timed?\s*out|expired/i.test(rawErr)) {
+              say = "Approval expired. Nothing was sent to the device.";
+              why = "Approval deadline expired.";
+            } else if (/denied by (human operator|supervisor|administrator|admin)/i.test(rawErr) || dec === "DENY") {
+              say = "Denied by administrator. Nothing was executed.";
+              why = "Administrator declined authorization.";
+            } else if (/SESSION QUARANTINED/i.test(rawErr)) {
               if (/repeated/i.test(rawErr)) {
                 say = "Your account is currently quarantined. Admin release required.";
                 why = "Your account is currently quarantined. Admin release required.";

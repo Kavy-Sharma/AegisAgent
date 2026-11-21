@@ -272,7 +272,9 @@
     },
     error: function (data) {
       if (data) {
-        var msg = data.error || data.reply || (data.tool_result && data.tool_result.text) || (data.reason && typeof data.reason === "string" ? data.reason : "");
+        var msg = (data.reply && data.reply.length > (data.error || "").length)
+          ? data.reply
+          : (data.reply || data.error || (data.tool_result && data.tool_result.text) || (data.reason && typeof data.reason === "string" ? data.reason : ""));
         if (msg && typeof msg === "string") {
           var cleanMsg = cleanChatReply(msg);
           if (cleanMsg) return cleanMsg;
@@ -399,44 +401,33 @@
     var raw = text.trim();
     if (!raw) return "";
 
+    // 1. Note not-found pattern: speak not-found sentence without list of note names
+    var notFoundMatch = raw.match(/I couldn'?t find a note called\s+['"]?([^'".\n]+)['"]?/i) ||
+                        raw.match(/Note\s+['"]?([^'".\n]+)['"]?\s+not found/i);
+    if (notFoundMatch) {
+      var noteName = notFoundMatch[1].trim();
+      return "I couldn't find a note called " + noteName + ". The available notes are on the screen.";
+    }
+
     var hasNoteList = /available notes:/i.test(raw) || /here are the notes/i.test(raw);
     var noteMatches = raw.match(/\b[a-z0-9]+_[a-z0-9_]+\b/gi);
     var hasMultipleNotes = Boolean(noteMatches && noteMatches.length >= 3);
     var isList = hasNoteList || hasMultipleNotes || /•|^\s*[-*]\s+/m.test(raw);
 
-    if (hasNoteList || hasMultipleNotes) {
-      return "The full answer is on the screen.";
+    // 2. Short replies: spoken in full and naturally, NEVER append screen pointer
+    if (raw.length <= 140 && !isList) {
+      return raw;
     }
 
+    // 3. Genuinely long reply or list: speak first complete sentence + short pointer to screen
     var rawSentences = raw.split(/(?<=[.!?।])\s+|\n+/).filter(Boolean);
     var first = (rawSentences[0] || "").trim();
 
-    var isLongOrMulti = (rawSentences.length > 1) || (raw.length > first.length) || isList;
-    var truncated = false;
-
-    if (first.length > 140) {
-      var cut = first.slice(0, 140);
-      var lastSpace = cut.lastIndexOf(" ");
-      if (lastSpace > 60) {
-        first = cut.slice(0, lastSpace);
-      } else {
-        first = cut;
-      }
-      truncated = true;
-    }
-
-    if (truncated) {
+    if (!/[.!?।]$/.test(first)) {
       first = first.replace(/[,;:\-\s]+$/, "") + ".";
     }
 
-    if (isLongOrMulti || truncated) {
-      if (!/[.!?।]$/.test(first)) {
-        first += ".";
-      }
-      return first + " The full answer is on the screen.";
-    }
-
-    return first;
+    return first + " The full answer is on the screen.";
   }
 
   var currentSpokenText = "";

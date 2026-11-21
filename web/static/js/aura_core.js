@@ -158,6 +158,7 @@
 
   var listeners = [];
   var sessionHistory = [];
+  var turnHistory = [];
   var pollTimer = null;
   var stallTimer = null;
   var moodResetTimer = null;
@@ -189,6 +190,7 @@
       var data = {
         lastResult: S.lastResult,
         history: sessionHistory.slice(-20),
+        turns: turnHistory.slice(-20),
         lang: S.lang,
         speak: S.speak,
         activeReqId: currentReqId,
@@ -218,6 +220,7 @@
       if (!data) return false;
       if (data.lastResult) S.lastResult = data.lastResult;
       if (Array.isArray(data.history)) sessionHistory = data.history.slice(-20);
+      if (Array.isArray(data.turns)) turnHistory = data.turns.slice(-20);
       if (data.lang === "en" || data.lang === "hi") S.lang = data.lang;
       if (data.speak !== undefined) S.speak = Boolean(data.speak);
       if (Array.isArray(data.gates) && data.gates.length === 9) S.gates = data.gates;
@@ -415,6 +418,24 @@
 
   function getHistory() {
     return sessionHistory.slice();
+  }
+
+  function recordTurn(prompt, reply, outcome) {
+    if (!prompt) return;
+    turnHistory.push({
+      prompt: prompt,
+      reply: reply || "",
+      outcome: outcome || "allowed",
+      ts: Date.now()
+    });
+    if (turnHistory.length > 25) {
+      turnHistory.shift();
+    }
+    saveSession();
+  }
+
+  function getTurnHistory() {
+    return turnHistory.slice();
   }
 
   /* --------------------------------------------------------------------------
@@ -1160,6 +1181,7 @@
 
       var reply = outcome ? outcome.auraText : cleanReply(data.reply || (data.tool_result && data.tool_result.text) || T[S.lang].ok);
       say(reply);
+      recordTurn(S.you, reply, "allowed");
 
       S.lastResult = {
         decision: "ALLOW",
@@ -1200,8 +1222,11 @@
         setStatusText(neutralStatus);
         S.verdict = neutralStatus;
         S.note = null; // NEVER show strike warning for note not found or tool error!
-        var errReply = outcome ? outcome.auraText : cleanReply(data.reply || data.error || "Couldn't find that note.");
+        var errReply = (data.reply && typeof data.reply === "string" && data.reply.trim().length > 0)
+          ? cleanReply(data.reply)
+          : (outcome ? outcome.auraText : cleanReply(data.error || "Couldn't find that note."));
         say(errReply);
+        recordTurn(S.you, errReply, "allowed");
 
         fetchHardwareStatus();
 
@@ -1238,6 +1263,7 @@
         }
         var denyReply = outcome ? outcome.auraText : "Denied by a human operator. Nothing was sent to the device.";
         say(denyReply);
+        recordTurn(S.you, denyReply, "denied");
 
         fetchHardwareStatus();
 
@@ -1283,15 +1309,18 @@
             S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account is quarantined. An admin must release it." };
             var lockReply = outcome ? outcome.auraText : T[S.lang].lock;
             say(lockReply);
+            recordTurn(S.you, lockReply, "blocked");
           } else {
             S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Warning " + strikes + " of " + strikeLimit };
             var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
             say(blockReply);
+            recordTurn(S.you, blockReply, (data.timed_out || /timed?\s*out|expired/i.test(data.reply || data.error || "")) ? "expired" : "blocked");
           }
         } else {
           S.note = null;
           var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
           say(blockReply);
+          recordTurn(S.you, blockReply, (data.timed_out || /timed?\s*out|expired/i.test(data.reply || data.error || "")) ? "expired" : "blocked");
         }
 
         fetchHardwareStatus();
@@ -1612,6 +1641,7 @@
     cleanReason: cleanReason,
     cleanReply: cleanReply,
     getHistory: getHistory,
+    getTurnHistory: getTurnHistory,
     fetchHardwareStatus: fetchHardwareStatus,
     fetchHealth: fetchHealth,
     fetchPendingApprovals: fetchPendingApprovals,
