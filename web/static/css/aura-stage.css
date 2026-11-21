@@ -116,22 +116,35 @@
 /* --------------------------------------------------------------------------
    STAGE ROOT (.as-root)
    -------------------------------------------------------------------------- */
+body:has(#view-voice) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 body:has(#view-voice) main.wrap {
   max-width: 100%;
   padding: 0;
   margin: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 #view-voice {
   width: 100%;
-  height: calc(100dvh - 61px);
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
   overflow: hidden;
 }
 
 .as-root {
   position: relative;
   width: 100%;
-  height: calc(100dvh - 61px);
+  height: 100%;
   display: grid;
   grid-template-columns: minmax(240px, 280px) 1fr minmax(260px, 300px);
   grid-template-rows: 44px 1fr;
@@ -647,11 +660,11 @@ body:has(#view-voice) main.wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 0 4px 6px;
   min-height: 0;
-  gap: 6px;
-  overflow: hidden;
+  gap: 8px;
+  overflow: visible;
 }
 
 .as-root .as-ringbox {
@@ -982,23 +995,24 @@ body:has(#view-voice) main.wrap {
 }
 
 .as-root .as-said {
-  font-size: clamp(16px, 1.6vw, 20px);
-  line-height: 1.4;
+  font-size: clamp(15px, 1.5vw, 19px);
+  line-height: 1.45;
   font-weight: 560;
   text-wrap: balance;
   text-align: center;
-  max-width: 720px;
-  max-height: clamp(80px, 18vh, 160px);
-  overflow-y: auto;
-  overflow-x: hidden;
+  max-width: 760px;
+  max-height: none;
+  overflow: visible;
   padding: 4px 8px;
-  flex: 0 1 auto;
+  flex: none;
 }
 
 .as-root .as-said.is-long {
-  font-size: clamp(13px, 1.2vw, 15px);
-  line-height: 1.35;
+  font-size: clamp(14px, 1.3vw, 16px);
+  line-height: 1.4;
   text-align: left;
+  max-height: none;
+  overflow: visible;
 }
 
 .as-root .as-verdict {
@@ -1071,6 +1085,10 @@ body:has(#view-voice) main.wrap {
   justify-content: center;
   align-items: center;
   flex: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--bg);
 }
 
 .as-root .as-footnote {
@@ -1824,14 +1842,13 @@ body:has(#view-voice) main.wrap {
    -------------------------------------------------------------------------- */
 @media (max-width: 1099px) {
   #view-voice {
-    height: auto;
-    min-height: calc(100dvh - 61px);
+    height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
   }
   .as-root {
     height: auto;
-    min-height: calc(100dvh - 61px);
+    min-height: 100%;
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto auto;
     grid-template-areas: "top" "center" "mini" "left";
@@ -1886,7 +1903,8 @@ body:has(#view-voice) main.wrap {
     height: min(130px, 32vw);
   }
   .as-root .as-said {
-    max-height: clamp(60px, 14vh, 90px);
+    max-height: none;
+    overflow: visible;
     font-size: 13px;
   }
   .as-root .as-row {

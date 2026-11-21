@@ -394,11 +394,57 @@
     };
   }
 
+  function formatSpokenSentence(text) {
+    if (!text || typeof text !== "string") return "";
+    var raw = text.trim();
+    if (!raw) return "";
+
+    var hasNoteList = /available notes:/i.test(raw) || /here are the notes/i.test(raw);
+    var noteMatches = raw.match(/\b[a-z0-9]+_[a-z0-9_]+\b/gi);
+    var hasMultipleNotes = Boolean(noteMatches && noteMatches.length >= 3);
+    var isList = hasNoteList || hasMultipleNotes || /•|^\s*[-*]\s+/m.test(raw);
+
+    if (hasNoteList || hasMultipleNotes) {
+      return "The full answer is on the screen.";
+    }
+
+    var rawSentences = raw.split(/(?<=[.!?।])\s+|\n+/).filter(Boolean);
+    var first = (rawSentences[0] || "").trim();
+
+    var isLongOrMulti = (rawSentences.length > 1) || (raw.length > first.length) || isList;
+    var truncated = false;
+
+    if (first.length > 140) {
+      var cut = first.slice(0, 140);
+      var lastSpace = cut.lastIndexOf(" ");
+      if (lastSpace > 60) {
+        first = cut.slice(0, lastSpace);
+      } else {
+        first = cut;
+      }
+      truncated = true;
+    }
+
+    if (truncated) {
+      first = first.replace(/[,;:\-\s]+$/, "") + ".";
+    }
+
+    if (isLongOrMulti || truncated) {
+      if (!/[.!?।]$/.test(first)) {
+        first += ".";
+      }
+      return first + " The full answer is on the screen.";
+    }
+
+    return first;
+  }
+
   var currentSpokenText = "";
   function speakPlain(text, onEnd) {
     if (!text || typeof window === "undefined" || !window.speechSynthesis) return;
     try {
-      var clean = formatNaturalUnits(cleanSpokenText(text));
+      var cleanedFull = formatNaturalUnits(cleanSpokenText(text));
+      var clean = formatSpokenSentence(cleanedFull);
       if (!clean) return;
       if (window.speechSynthesis.speaking && currentSpokenText === clean) {
         return;
@@ -438,6 +484,7 @@
     mapOutcome: mapOutcome,
     OUTCOME_TEMPLATES: OUTCOME_TEMPLATES,
     VERDICT_TEMPLATES: VERDICT_TEMPLATES,
+    formatSpokenSentence: formatSpokenSentence,
     speakPlain: speakPlain
   };
 
