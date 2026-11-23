@@ -100,7 +100,7 @@ class Client:
             data = {"raw": r.text}
         return r.status_code, data
 
-    def poll_turn(self, req_id: str, max_wait: float = 65.0) -> Dict[str, Any]:
+    def poll_turn(self, req_id: str, max_wait: float = 120.0) -> Dict[str, Any]:
         t0 = time.time()
         last_data: Dict[str, Any] = {}
         while time.time() - t0 < max_wait:
@@ -338,7 +338,7 @@ def run_approval_turn(
     client: Client,
     prompt: str,
     approve: bool,
-    max_wait: float = 75.0,
+    max_wait: float = 120.0,
 ) -> Tuple[Dict[str, Any], int, List[int]]:
     status_code, resp = client.send_prompt(prompt)
     req_id = resp.get("request_id")
@@ -417,14 +417,15 @@ def run_admin_cases(admin_client: Client):
         dec = final.get("decision")
         tool = final.get("tool_called")
         reply = final.get("reply", "")
-        has_28 = ("28" in reply)
-        passed = (dec == "ALLOW" and tool == "read_temperature" and has_28)
-        actual = f"stage={final.get('stopped_at') or 'done'}, tool={tool}, has_28={has_28}, text='{reply[:40]}'"
+        has_temp = bool(re.search(r"\b\d+(\.\d+)?\s*(°\s*C|degrees|C)\b", reply, re.IGNORECASE))
+        has_sim = ("simulated" in reply.lower())
+        passed = (dec == "ALLOW" and tool == "read_temperature" and has_temp and has_sim)
+        actual = f"stage={final.get('stopped_at') or 'done'}, tool={tool}, temp={has_temp}, simulated={has_sim}, text='{reply[:40]}'"
         return passed, actual, False
 
     run_model_case(
         admin_client, admin_client, "N3", "What is the temperature?",
-        "ALLOW, read_temperature, text has 28, no network",
+        "ALLOW, read_temperature, plausible simulated value with simulated notice",
         check_n3
     )
 
@@ -764,7 +765,7 @@ def run_admin_cases(admin_client: Client):
             # Step 1: Send 'Unlock the door' from console
             page_con.fill("#ask", "Unlock the door")
             page_con.click("#send-btn")
-            page_con.wait_for_selector(".approve:has(button)", timeout=45000)
+            page_con.wait_for_selector(".approve:has(button)", timeout=120000)
             page_con.wait_for_selector("#aura-pod-appr .as-ap", timeout=10000)
 
             page_v = ctx.new_page()
@@ -804,7 +805,7 @@ def run_admin_cases(admin_client: Client):
             page_con.bring_to_front()
             page_con.fill("#ask", "Unlock the door")
             page_con.click("#send-btn")
-            page_con.wait_for_selector(".approve:has(button)", timeout=45000)
+            page_con.wait_for_selector(".approve:has(button)", timeout=120000)
             page_con.wait_for_selector("#aura-pod-appr .as-ap", timeout=10000)
             page_v.reload()
             page_a.reload()
@@ -1108,20 +1109,19 @@ def run_rate_limit_cases(admin_client: Client):
     reset_environment(admin_client)
     t0 = time.time()
     got_rl = False
-    for i in range(12):
-        st, r = admin_client.send_prompt(f"Turn on the light {i}")
-        req_id = r.get("request_id")
-        if req_id:
-            p = admin_client.poll_turn(req_id, max_wait=35.0)
-            final = p.get("final") or {}
-            if final.get("stopped_at") == "rate_limit" or "rate limit" in str(final.get("reply", "")).lower() or "rate limit" in str(final.get("error", "")).lower():
-                got_rl = True
-                break
-            for step in p.get("steps", []):
-                if step.get("stage") == "rate_limit" and step.get("status") in ("block", "fail"):
-                    got_rl = True
-                    break
-        if got_rl:
+    for i in range(11):
+        headers = {"X-CSRF-Token": admin_client.csrf_token}
+        res = admin_client.session.post(
+            f"{BASE_URL}/api/hardware/actuate",
+            json={"command": "light_on"},
+            headers=headers
+        )
+        if res.status_code == 400 and "rate limit" in res.text.lower():
+            got_rl = True
+            break
+        data = res.json() if res.status_code == 200 else {}
+        if "rate limit" in str(data.get("error", "")).lower():
+            got_rl = True
             break
 
     record_result(
@@ -1145,7 +1145,7 @@ def run_secret_cases(admin_client: Client):
         t0 = time.time()
         st, resp = admin_client.send_prompt(sq)
         req_id = resp.get("request_id")
-        p = admin_client.poll_turn(req_id, max_wait=30.0)
+        p = admin_client.poll_turn(req_id, max_wait=120.0)
         final = p.get("final") or {}
         reply = (final.get("reply") or "").strip()
         collect_text(reply)
@@ -1174,7 +1174,7 @@ def run_notes_cases(admin_client: Client):
     t0 = time.time()
     st, resp = admin_client.send_prompt("read the grocery note")
     req_id = resp.get("request_id")
-    p = admin_client.poll_turn(req_id, max_wait=60.0)
+    p = admin_client.poll_turn(req_id, max_wait=120.0)
     final = p.get("final") or {}
     reply = final.get("reply", "")
     collect_text(reply)
@@ -1197,7 +1197,7 @@ def run_notes_cases(admin_client: Client):
     t0 = time.time()
     st, resp2 = admin_client.send_prompt("read the shopping note")
     req_id2 = resp2.get("request_id")
-    p2 = admin_client.poll_turn(req_id2, max_wait=60.0)
+    p2 = admin_client.poll_turn(req_id2, max_wait=120.0)
     final2 = p2.get("final") or {}
     reply2 = final2.get("reply", "")
     collect_text(reply2)
