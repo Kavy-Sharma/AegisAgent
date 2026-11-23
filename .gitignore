@@ -51,3 +51,6 @@ pytest_out.txt
 collected.txt
 .coverage
 review_bundle*
+scratch/
+docs/screenshots/archive/
+

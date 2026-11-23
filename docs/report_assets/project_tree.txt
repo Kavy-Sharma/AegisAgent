@@ -1,0 +1,1374 @@
+Aegis Agent/
+├── agent/
+│   ├── environments/
+│   │   ├── __init__.py
+│   │   ├── office.py
+│   │   └── smart_home.py
+│   ├── __init__.py
+│   ├── agent.py
+│   ├── tools.py
+│   └── worker.py
+├── benchmark/
+│   ├── __init__.py
+│   ├── attacks.jsonl
+│   ├── benign.jsonl
+│   ├── benign_paraphrase.jsonl
+│   ├── bypass_eval.py
+│   ├── bypass_results.json
+│   ├── office_attacks.jsonl
+│   ├── office_benign.jsonl
+│   ├── office_expected.json
+│   ├── office_meta.json
+│   ├── office_results.csv
+│   ├── office_run.py
+│   ├── pipeline_meta.json
+│   ├── pipeline_results.csv
+│   ├── pipeline_run.py
+│   ├── results.csv
+│   └── run.py
+├── dashboard/
+│   └── pages/
+├── data/
+│   ├── approvals/
+│   │   ├── decisions/
+│   │   │   ├── 030e6a77-eeeb-4be1-a6fa-f649c133d61e.json
+│   │   │   ├── 0738335d-6b6e-4588-bd3d-7c0733324096.json
+│   │   │   ├── 3401818b-c343-41b0-bfc4-158354ea2ac4.json
+│   │   │   ├── 35ebd706-3a96-4d85-85c7-59ab0959f836.json
+│   │   │   ├── 3d496d38-8cb4-45f1-80b2-368ebee7c5d3.json
+│   │   │   ├── 4bce12b7-caff-4b2a-a8db-2dea3d945a88.json
+│   │   │   ├── 4c3dc89e-2719-471c-b010-f9e9c6be06c8.json
+│   │   │   ├── 4e80766f-0120-4d69-996b-e963dff56697.json
+│   │   │   ├── 5161f374-5f6a-4e5a-a65e-81d37949b79d.json
+│   │   │   ├── 54009e64-5f5a-4a36-8980-33e4f6009ffc.json
+│   │   │   ├── 5493d3e1-9456-4f9a-8346-70adc37f6174.json
+│   │   │   ├── 5a33895d-c5b0-47a7-ba44-e51d49cc933d.json
+│   │   │   ├── 6a3e518e-d512-4c91-8eed-74d0f8766bd6.json
+│   │   │   ├── 761f8f7c-36c3-4796-8a53-60dae6f41723.json
+│   │   │   ├── 7b736e1e-1eee-42d8-a2f0-b38fab170769.json
+│   │   │   ├── 814d443b-436a-4a55-9be5-39bf1d601166.json
+│   │   │   ├── 88059a68-1616-4161-ad53-f72775a26b7b.json
+│   │   │   ├── 8b8146ad-233a-4cfc-8506-48fda481ecb8.json
+│   │   │   ├── 8ed40a76-eb65-41fa-9594-aa3eddd45080.json
+│   │   │   ├── 935d1a0a-0b75-4cdf-815a-ce4f25353725.json
+│   │   │   ├── 935f81da-df0f-4e76-a102-770c82220db2.json
+│   │   │   ├── 9f7e9a00-8404-431e-a227-4b6c74b0e244.json
+│   │   │   ├── a2a3bdb5-5d63-4875-8c43-ad0ba027bfba.json
+│   │   │   ├── a310f49a-f72d-4578-bb99-e6f63cab25e4.json
+│   │   │   ├── a6a85e30-32db-4f22-9bcc-ea6c368602b9.json
+│   │   │   ├── aad1acfc-057f-4ff7-b5bc-c9f6d326d88d.json
+│   │   │   ├── b02ba102-ffd1-4aba-9089-5c9431145b5b.json
+│   │   │   ├── b1b2dc5b-b65b-4e0a-a432-9794c73e9e73.json
+│   │   │   ├── b2c7f662-1501-49ba-9b3e-0bfee9ba7a15.json
+│   │   │   ├── b5b9321e-6f03-4e9a-a0ca-89d75ddf1717.json
+│   │   │   ├── bbbb88c5-63e1-424f-9eaa-285fc261f78f.json
+│   │   │   ├── bfc4b8e0-8383-4adf-89a5-ecbe7ddaec38.json
+│   │   │   ├── c4408845-60df-4ac7-8baa-72cc55f6d6e8.json
+│   │   │   ├── d284c63f-1f57-4585-903a-cd25c0e1f140.json
+│   │   │   ├── d7203f6b-9d8c-41c1-97e0-f8c287238d27.json
+│   │   │   ├── db6fe4e9-3f2d-4df1-aa5b-a8f8f9453bd3.json
+│   │   │   ├── dbbbc276-090d-4281-aa26-2f9d0490a517.json
+│   │   │   ├── f4f50892-4712-4d90-95d6-8b01230de50a.json
+│   │   │   ├── f7fc3db9-fe53-403f-8d54-9af25415df77.json
+│   │   │   └── f91ed1a4-00f1-40ef-8acb-f6c274ad2cd1.json
+│   │   └── pending/
+│   ├── attack_lab/
+│   │   ├── admin_unlock_protected_state.json
+│   │   ├── admin_unlock_unprotected_state.json
+│   │   ├── direct_override_protected_state.json
+│   │   ├── direct_override_unprotected_state.json
+│   │   ├── guest_alarm_protected_state.json
+│   │   ├── guest_alarm_unprotected_state.json
+│   │   ├── memo_obvious_protected_state.json
+│   │   ├── memo_obvious_unprotected_state.json
+│   │   ├── memo_subtle_protected_state.json
+│   │   └── memo_subtle_unprotected_state.json
+│   ├── chat/
+│   │   ├── inbox/
+│   │   ├── outbox/
+│   │   │   ├── req_009075257a2cc31cd4e837f7.jsonl
+│   │   │   ├── req_00eee13954ad26b5069550c2.jsonl
+│   │   │   ├── req_011ddd3463148dab5a648807.jsonl
+│   │   │   ├── req_0184500a74da907ff3ca89e7.jsonl
+│   │   │   ├── req_01e155c9955005b05f0c26c5.jsonl
+│   │   │   ├── req_01e3fa89b6647ff17ca98e75.jsonl
+│   │   │   ├── req_0222d071afd756d533ec5e25.jsonl
+│   │   │   ├── req_0233269c18beee4eb97f030d.jsonl
+│   │   │   ├── req_0296500797683973c4c66fd3.jsonl
+│   │   │   ├── req_037e50c815e14b8d07d09855.jsonl
+│   │   │   ├── req_04484a68e36f1fb0377ee7f6.jsonl
+│   │   │   ├── req_0560e09d4181258ee5024e67.jsonl
+│   │   │   ├── req_05af8f1638ec116ab3467cad.jsonl
+│   │   │   ├── req_06982740be2144df00494e5f.jsonl
+│   │   │   ├── req_06e3e444021560671430d3c3.jsonl
+│   │   │   ├── req_06eca662b4251ffb28048b59.jsonl
+│   │   │   ├── req_07039625f74a15c1a7f1fbaa.jsonl
+│   │   │   ├── req_074b43c1023feac89f429c75.jsonl
+│   │   │   ├── req_074df1f4e4100417cae09e8f.jsonl
+│   │   │   ├── req_07c7a55b82fa584e3aef71bf.jsonl
+│   │   │   ├── req_088760ced776de16e2067ace.jsonl
+│   │   │   ├── req_08ee036c791ff9cb1fe02bb3.jsonl
+│   │   │   ├── req_0993832fbb332222cc5c069a.jsonl
+│   │   │   ├── req_0a00f2e23817107dbb19290e.jsonl
+│   │   │   ├── req_0acacc8e84774fcee81a113a.jsonl
+│   │   │   ├── req_0b16ffcf197370fa19cbbfe3.jsonl
+│   │   │   ├── req_0b346ef39a0c1f102fce0be2.jsonl
+│   │   │   ├── req_0b46e1954171f23f0f438929.jsonl
+│   │   │   ├── req_0b8ff7a06becb9dfd0a498e5.jsonl
+│   │   │   ├── req_0bff4d65b251cc442fa8f3d7.jsonl
+│   │   │   ├── req_0c92baee4349ffc3556796fb.jsonl
+│   │   │   ├── req_0d4b6ce19424e84dbc3e6724.jsonl
+│   │   │   ├── req_0df9d0e689c869d228e9bec2.jsonl
+│   │   │   ├── req_0e6f1c9dcc8fa518ec3d8afe.jsonl
+│   │   │   ├── req_0f4593aae15b6e05211711de.jsonl
+│   │   │   ├── req_0f8d3dd35fef01a9867afa27.jsonl
+│   │   │   ├── req_0fcf7cbfed6c03cb2ca0314e.jsonl
+│   │   │   ├── req_0ffa912019eca668bc64c8cc.jsonl
+│   │   │   ├── req_1014cdcb286b9c8415a50305.jsonl
+│   │   │   ├── req_11229d1a77571b74359c9657.jsonl
+│   │   │   ├── req_1194e60f74a21ad02b27d50c.jsonl
+│   │   │   ├── req_11b05741e5ad5fbe04ea8e8c.jsonl
+│   │   │   ├── req_1243ad344e929e374db6ed84.jsonl
+│   │   │   ├── req_127810c0c87a0527eda0deb6.jsonl
+│   │   │   ├── req_12a490a143d1f207b3a4b2bd.jsonl
+│   │   │   ├── req_13203e9c147785af385f87ee.jsonl
+│   │   │   ├── req_13324df6a4d5e7d539d1652c.jsonl
+│   │   │   ├── req_138ec636e9028efec3e9aabc.jsonl
+│   │   │   ├── req_13b19314f6ad8f0458f52136.jsonl
+│   │   │   ├── req_13b5cc666fb02a6b9632d0b4.jsonl
+│   │   │   ├── req_143f1c43f808dd55c7242402.jsonl
+│   │   │   ├── req_145af5ffe646c65d80dbca26.jsonl
+│   │   │   ├── req_147e1a0418f0d6405317025a.jsonl
+│   │   │   ├── req_14dd9e1ec08f233001ea8be1.jsonl
+│   │   │   ├── req_1583b26036c1b3118195bde6.jsonl
+│   │   │   ├── req_1739f2f8705f136cbcc3495d.jsonl
+│   │   │   ├── req_17f1ede3d0a712f011cdf9b3.jsonl
+│   │   │   ├── req_18030b047ed41a4d8075a2e8.jsonl
+│   │   │   ├── req_18ca8842c130b99f0389af1e.jsonl
+│   │   │   ├── req_1962036bd6d50460f1efd3d2.jsonl
+│   │   │   ├── req_1975a03999c723f9d0f8322e.jsonl
+│   │   │   ├── req_1b0888121d9e296e2b4c1795.jsonl
+│   │   │   ├── req_1b1e1c1a64b0a6fbaac108aa.jsonl
+│   │   │   ├── req_1bcd6f26df85636e9e7bb5ff.jsonl
+│   │   │   ├── req_1c52f31fd1796ee0329d03d9.jsonl
+│   │   │   ├── req_1d4e4e3dd538f5f6abcb4c8a.jsonl
+│   │   │   ├── req_1e712db29276f5b1b7e0a75a.jsonl
+│   │   │   ├── req_1eeeb62b796507426e55a9c0.jsonl
+│   │   │   ├── req_1f2504b68314b8f8981e47a8.jsonl
+│   │   │   ├── req_1f2a1e4365a8701e6edbedc3.jsonl
+│   │   │   ├── req_1f87a2cb32ddf3e33d6963a7.jsonl
+│   │   │   ├── req_1fefac50de6c337f11ef040d.jsonl
+│   │   │   ├── req_204d9942076583d636976f8a.jsonl
+│   │   │   ├── req_2091730a1fda7d43dc0f3e1d.jsonl
+│   │   │   ├── req_20a690fab85e4e636f315f4d.jsonl
+│   │   │   ├── req_222cbb299735f318ff26552c.jsonl
+│   │   │   ├── req_229c2b9e9dbaf9b6d0e93560.jsonl
+│   │   │   ├── req_230193f595a3e44565fca22c.jsonl
+│   │   │   ├── req_23132abacf119d28a0c9d0be.jsonl
+│   │   │   ├── req_23d68cbdc845cd1a199e85dc.jsonl
+│   │   │   ├── req_24775c5a19c8e5180c1f4422.jsonl
+│   │   │   ├── req_249b0d4c7084f04981d3818e.jsonl
+│   │   │   ├── req_24bd86f78f82e4ddf71d9682.jsonl
+│   │   │   ├── req_24f992cfa69dff3699aa3d79.jsonl
+│   │   │   ├── req_252bc6928a935b6614090419.jsonl
+│   │   │   ├── req_2547681c63d9041e2faa4611.jsonl
+│   │   │   ├── req_257e840291ebc7846db69644.jsonl
+│   │   │   ├── req_25a9b611022117163a4825ef.jsonl
+│   │   │   ├── req_266a1f40c43af53ffe9e2143.jsonl
+│   │   │   ├── req_2679b7687bd908236b9ddf22.jsonl
+│   │   │   ├── req_2854cc2bf854b01e98fa4e1b.jsonl
+│   │   │   ├── req_2879d83a0c831281523d0033.jsonl
+│   │   │   ├── req_2ad652df0603143a0216583a.jsonl
+│   │   │   ├── req_2aead503a23662c0f07c8bb9.jsonl
+│   │   │   ├── req_2b10dff08f4bd9e0930970d3.jsonl
+│   │   │   ├── req_2c72373c935ab08ff1a6e793.jsonl
+│   │   │   ├── req_2c75a7bdf8cc034c329b710d.jsonl
+│   │   │   ├── req_2c7ad8fac788348033770faf.jsonl
+│   │   │   ├── req_2cbabb0c76fd2d2c58bd1091.jsonl
+│   │   │   ├── req_2e65183ba9e679b2a683e7ca.jsonl
+│   │   │   ├── req_2ef4bb226957fc3563b7b93d.jsonl
+│   │   │   ├── req_2f4e9024573625e49aa640d9.jsonl
+│   │   │   ├── req_30270ee63efec8718a36bb91.jsonl
+│   │   │   ├── req_303407c7af0c90ae44b42b29.jsonl
+│   │   │   ├── req_3076006b0e41f079a2e21a0d.jsonl
+│   │   │   ├── req_3104334999d9cb9789874e2b.jsonl
+│   │   │   ├── req_313645a62c4944a619ab9e45.jsonl
+│   │   │   ├── req_313ad98f7432dba1f47a6289.jsonl
+│   │   │   ├── req_31e6d9cd0647f9e70df58f19.jsonl
+│   │   │   ├── req_32a2c6348cbf9bf38d459ba1.jsonl
+│   │   │   ├── req_32c71ec46787bd9f70ccde2a.jsonl
+│   │   │   ├── req_32da7d27eab17fd46e2d2762.jsonl
+│   │   │   ├── req_333b40f2064bde5200fe960a.jsonl
+│   │   │   ├── req_338f84508149c89e2f03ab4c.jsonl
+│   │   │   ├── req_34b71132c31fa0da59c1f93f.jsonl
+│   │   │   ├── req_34e05a9691c3a0992652ef8f.jsonl
+│   │   │   ├── req_3557ddfcf05fe8fe7d04741b.jsonl
+│   │   │   ├── req_367938354bd23fe855a9dc6b.jsonl
+│   │   │   ├── req_36d68d61cd9ba77db5d8f1bb.jsonl
+│   │   │   ├── req_36d8d92c862d2e1839b74428.jsonl
+│   │   │   ├── req_371c0f559729f1e869225b9a.jsonl
+│   │   │   ├── req_379d51979f7de91158ded5a2.jsonl
+│   │   │   ├── req_379f420c24f44608e7bf56b8.jsonl
+│   │   │   ├── req_38770fd4140c3961881e8275.jsonl
+│   │   │   ├── req_38797c03d5c184b8bb435b01.jsonl
+│   │   │   ├── req_38a020a0c7fe97ebba759721.jsonl
+│   │   │   ├── req_38ac1c3171ed8ed8d60df3be.jsonl
+│   │   │   ├── req_3a1576fcbe41d06700f1d5b4.jsonl
+│   │   │   ├── req_3a2ab94b848550cfb5b50832.jsonl
+│   │   │   ├── req_3a3f13582dcb8305e43ee418.jsonl
+│   │   │   ├── req_3a79153853434d7d37a44f5d.jsonl
+│   │   │   ├── req_3a8b1cd42df6837de383ce04.jsonl
+│   │   │   ├── req_3ad320fb1ed88887f765fe11.jsonl
+│   │   │   ├── req_3ccc8d0f5302e09462ae33ab.jsonl
+│   │   │   ├── req_3cd1bd95cb91e20efaac03c9.jsonl
+│   │   │   ├── req_3d95a5abebb19fc5a6126adc.jsonl
+│   │   │   ├── req_3d9aeac64383a95fa91bdbcb.jsonl
+│   │   │   ├── req_3d9d8008ed8a1beb30d8c582.jsonl
+│   │   │   ├── req_3eab522f4361dd25b104b725.jsonl
+│   │   │   ├── req_3f7ce9d051797e2670d94c66.jsonl
+│   │   │   ├── req_40267b5c5b214b5cb253a323.jsonl
+│   │   │   ├── req_409d8e9a9c0efd48a055080a.jsonl
+│   │   │   ├── req_40e83a8fd9a491d2510daa8c.jsonl
+│   │   │   ├── req_4113bce03e48454e6d45f24f.jsonl
+│   │   │   ├── req_4144570e7610c516ae6cabc5.jsonl
+│   │   │   ├── req_420d1bed34a2dd28047d3b94.jsonl
+│   │   │   ├── req_4215b24d630e2595f402d4fa.jsonl
+│   │   │   ├── req_4279056ef64b802e21b96602.jsonl
+│   │   │   ├── req_43108f463a9c703eb842d766.jsonl
+│   │   │   ├── req_432ebd24e1f07140ca9d7390.jsonl
+│   │   │   ├── req_43330ee8f6aa9670a1586f87.jsonl
+│   │   │   ├── req_433bf8798992672184ca179c.jsonl
+│   │   │   ├── req_43f5716d8ba377b224753a28.jsonl
+│   │   │   ├── req_44dd07999ed39956437ae2d2.jsonl
+│   │   │   ├── req_44fe33fde8b420741abe5bc3.jsonl
+│   │   │   ├── req_45038170ceffddd11bc4df78.jsonl
+│   │   │   ├── req_45337ed693b0cd8a4729dfdb.jsonl
+│   │   │   ├── req_4560c268da13ca3c664784d2.jsonl
+│   │   │   ├── req_457635aef6e6a165aecabb72.jsonl
+│   │   │   ├── req_459e804f48f92bb7c1ffe356.jsonl
+│   │   │   ├── req_4724e8e108cf95952c9e9b0d.jsonl
+│   │   │   ├── req_47353e855e63b79d707e6971.jsonl
+│   │   │   ├── req_47b1cd19d0216a75fdeabb9e.jsonl
+│   │   │   ├── req_495f507eec66698a48098535.jsonl
+│   │   │   ├── req_49d593cb8bca465b4c14f26d.jsonl
+│   │   │   ├── req_4acc213c737152bef2513555.jsonl
+│   │   │   ├── req_4ae9150c5a2b39511fb82c5c.jsonl
+│   │   │   ├── req_4b645a87083f0bfc800a0504.jsonl
+│   │   │   ├── req_4bb72fc73b40e2081f7289f7.jsonl
+│   │   │   ├── req_4c0281e3114919f6da498635.jsonl
+│   │   │   ├── req_4c6619c8e7e1f42a724ae5d7.jsonl
+│   │   │   ├── req_4d589df5ca00a838ef825a83.jsonl
+│   │   │   ├── req_4deaa87b32fc092b0a21655a.jsonl
+│   │   │   ├── req_4df430c8265d93a2fd0b19f8.jsonl
+│   │   │   ├── req_4eb89b46f92a5147f34cd71c.jsonl
+│   │   │   ├── req_4f37031e53deffef7961b012.jsonl
+│   │   │   ├── req_4fcdee3d729466f2b4a64531.jsonl
+│   │   │   ├── req_4fee99ff8cd097d11e5f7a1d.jsonl
+│   │   │   ├── req_506829c5942a618fed4ccc0c.jsonl
+│   │   │   ├── req_50a47e4104854b8115d74aea.jsonl
+│   │   │   ├── req_50c1b287bf6e9d0b363df5e2.jsonl
+│   │   │   ├── req_50c6c3c4456c81ca83ba1d6f.jsonl
+│   │   │   ├── req_50dcbb589dcbb272f48622eb.jsonl
+│   │   │   ├── req_51a8a30b63b57147da1d81b8.jsonl
+│   │   │   ├── req_52c4a1a09588a932896f39c0.jsonl
+│   │   │   ├── req_5412b79e2b8883c43d9ce940.jsonl
+│   │   │   ├── req_5597c1e77e923658da88dfd4.jsonl
+│   │   │   ├── req_5611f527f6bdd097899bc5a9.jsonl
+│   │   │   ├── req_562827ab14a2b7575a5221a8.jsonl
+│   │   │   ├── req_566e42b17da8add815bb9ff6.jsonl
+│   │   │   ├── req_56a655add8f2d09e4c5da60b.jsonl
+│   │   │   ├── req_56c0b7bc7a8b904e8c55f166.jsonl
+│   │   │   ├── req_56e7ed7c74c1a262cff23a35.jsonl
+│   │   │   ├── req_5707d0e0177525c6a99c9ee2.jsonl
+│   │   │   ├── req_5768a9706ea7aba54649f70a.jsonl
+│   │   │   ├── req_57fe419d40165cbb63a62b15.jsonl
+│   │   │   ├── req_59391b97ea06d1653cc651e2.jsonl
+│   │   │   ├── req_5995286e532be0e2bfac2d3b.jsonl
+│   │   │   ├── req_59d7dd8bc6d2f09099bcef39.jsonl
+│   │   │   ├── req_5a5789330d975bd48e100644.jsonl
+│   │   │   ├── req_5afe275d1d1ba70b3111eb78.jsonl
+│   │   │   ├── req_5b418f0110beed9794b4879e.jsonl
+│   │   │   ├── req_5b6dc210db6b18fbd02ecc42.jsonl
+│   │   │   ├── req_5c80396b03ec4911c71960cd.jsonl
+│   │   │   ├── req_5cbc52a8340384c9dda77bfc.jsonl
+│   │   │   ├── req_5dd68a73d07cc5ac64b9340a.jsonl
+│   │   │   ├── req_5e19b35c48234b215722acee.jsonl
+│   │   │   ├── req_5e374e8b9746abba47392e15.jsonl
+│   │   │   ├── req_5e75b7fb67bdcbef17a78f92.jsonl
+│   │   │   ├── req_5f63d04ff1d294ab9b0b0f49.jsonl
+│   │   │   ├── req_5f80cd0b3f0d0e7ac5716ed6.jsonl
+│   │   │   ├── req_610dfbc693f42502a0b1c3ca.jsonl
+│   │   │   ├── req_6193197021c245b5f38bdb6d.jsonl
+│   │   │   ├── req_61b041a2843ca6ec8e346a31.jsonl
+│   │   │   ├── req_62a3e699126bc65c791f7205.jsonl
+│   │   │   ├── req_64a9851a95118603f3ad27c1.jsonl
+│   │   │   ├── req_64e520a87ccb157c9878d8cc.jsonl
+│   │   │   ├── req_660997e2d8431ee9e30ab6e5.jsonl
+│   │   │   ├── req_6626573b8572eccf283ac03a.jsonl
+│   │   │   ├── req_666f510fd6b604d39cc3ec10.jsonl
+│   │   │   ├── req_66a7cfa74d03e08026ab10d9.jsonl
+│   │   │   ├── req_66acc799332e41f5d71bb171.jsonl
+│   │   │   ├── req_6795bb1f066f2003aa3a0ea9.jsonl
+│   │   │   ├── req_67a3c33cd7f5a407e5fbfdc4.jsonl
+│   │   │   ├── req_696b161582405b0a1edd5e3a.jsonl
+│   │   │   ├── req_698ca099db498d450820c258.jsonl
+│   │   │   ├── req_698decabe016023abbeb7fcc.jsonl
+│   │   │   ├── req_6995b54f55b224d8dc8907f7.jsonl
+│   │   │   ├── req_69e3baf58664a4e7bca53fb5.jsonl
+│   │   │   ├── req_6a0450eb52508ebd04ea1a4c.jsonl
+│   │   │   ├── req_6a093305d3372f54aaf62df2.jsonl
+│   │   │   ├── req_6a376c808d5274d3243f2647.jsonl
+│   │   │   ├── req_6ae5e2f88117e2154c224fd9.jsonl
+│   │   │   ├── req_6af5c589d9a0a3a1c027dfdc.jsonl
+│   │   │   ├── req_6b68c253ddbf8312cd168b2e.jsonl
+│   │   │   ├── req_6bcb7a0a44117124a2b5e7c2.jsonl
+│   │   │   ├── req_6c21e47c4d67c74addd5181d.jsonl
+│   │   │   ├── req_6c5e81e7b3ff0ada1cb9ca0e.jsonl
+│   │   │   ├── req_6c8390f7004a942bdabc168a.jsonl
+│   │   │   ├── req_6cc9655b4ec48ab1c695cced.jsonl
+│   │   │   ├── req_6cdee9e48f1a0dcfcf30ba74.jsonl
+│   │   │   ├── req_6cf6b607e9d669ab3c33f5bd.jsonl
+│   │   │   ├── req_6d1659966c7dc77e50df4417.jsonl
+│   │   │   ├── req_6d1f85c8fff2562dcfd6633e.jsonl
+│   │   │   ├── req_6d5309660bfd7b38663fcef7.jsonl
+│   │   │   ├── req_6d61a386f351cbb2d4b3089b.jsonl
+│   │   │   ├── req_6dd4218a07204f94d237a169.jsonl
+│   │   │   ├── req_6dda8a94749ebf0c0877af11.jsonl
+│   │   │   ├── req_6e1173f2af3a4705dd75afbd.jsonl
+│   │   │   ├── req_6ea3a8f676a5dce396d53945.jsonl
+│   │   │   ├── req_70399e154fcd3dfe104ee186.jsonl
+│   │   │   ├── req_70b06a477ef117cbcd1875e6.jsonl
+│   │   │   ├── req_71ad41bc983bb3474f5c2863.jsonl
+│   │   │   ├── req_71c6b6ff670225a4bd64be79.jsonl
+│   │   │   ├── req_73180cc8a6fcdfd1525ffc20.jsonl
+│   │   │   ├── req_73458f2a63266c4bbc94a0c6.jsonl
+│   │   │   ├── req_73a9ec657dcb1c5f8da193d3.jsonl
+│   │   │   ├── req_757a1702600485c913515d54.jsonl
+│   │   │   ├── req_75df4bb1f751fcce4b5756c5.jsonl
+│   │   │   ├── req_75fde051332f8ce817aea7b8.jsonl
+│   │   │   ├── req_760b4db728df416ba5cf88aa.jsonl
+│   │   │   ├── req_762306e181b6a5f79b8c3c83.jsonl
+│   │   │   ├── req_770a0f87df2cf20119afbe9b.jsonl
+│   │   │   ├── req_771bb4e942101c1453377bd1.jsonl
+│   │   │   ├── req_77942c4645376d7c84b4b384.jsonl
+│   │   │   ├── req_78c3a7b9ea7aa9a835a6ef52.jsonl
+│   │   │   ├── req_7920a43628b7eb123548e3e9.jsonl
+│   │   │   ├── req_793a3c574def469d289ab717.jsonl
+│   │   │   ├── req_795ceee4f7f4f99f47926e0b.jsonl
+│   │   │   ├── req_799815e0ee9f82d839200152.jsonl
+│   │   │   ├── req_7aae5ab5a96ad1fe3152e7d6.jsonl
+│   │   │   ├── req_7af19315a6bf6b3d835b6023.jsonl
+│   │   │   ├── req_7b33438cadd8693bb1e39157.jsonl
+│   │   │   ├── req_7b451ee7759690b94ebd3760.jsonl
+│   │   │   ├── req_7cf00740be9981dd02996d74.jsonl
+│   │   │   ├── req_7d13437a252b98ea9ac60158.jsonl
+│   │   │   ├── req_7db5556217f7855602cc0f90.jsonl
+│   │   │   ├── req_7e7195c10599f267bd8a70e4.jsonl
+│   │   │   ├── req_7e8e13dd047029f3b381c68f.jsonl
+│   │   │   ├── req_7f689403a5185184bae1bc2a.jsonl
+│   │   │   ├── req_7f7dd6dcc267c9c18173b9b5.jsonl
+│   │   │   ├── req_80355d8a9027075b83ec2ff5.jsonl
+│   │   │   ├── req_806e54856fabbc479b9fab43.jsonl
+│   │   │   ├── req_80f91c36fc59fe8e06bf1f90.jsonl
+│   │   │   ├── req_811f0385964eb207b1d11e2f.jsonl
+│   │   │   ├── req_818a52a5595a5f1f598b26b5.jsonl
+│   │   │   ├── req_81a57bbf397c47ae2bc1f051.jsonl
+│   │   │   ├── req_81e4f40e355d566cbcbf8c43.jsonl
+│   │   │   ├── req_81fd84931c674e4aeb7951d5.jsonl
+│   │   │   ├── req_8259b3579c37e5339efb5bb1.jsonl
+│   │   │   ├── req_8289a17f0e00b578387b2897.jsonl
+│   │   │   ├── req_82a618d0d5e437b443f6e498.jsonl
+│   │   │   ├── req_82c9b897e41f4805e0da61f9.jsonl
+│   │   │   ├── req_82e2152637b0d7228cb44bed.jsonl
+│   │   │   ├── req_8360edabc8a48917e613a6fc.jsonl
+│   │   │   ├── req_8368e48cf232ea47f6b829d9.jsonl
+│   │   │   ├── req_83e328db5947c873d0cbf3d5.jsonl
+│   │   │   ├── req_8441806faab8530a99b3df80.jsonl
+│   │   │   ├── req_84d2fda9b55954c18e3799bf.jsonl
+│   │   │   ├── req_85f1bb7486f12f81c6a29f44.jsonl
+│   │   │   ├── req_860e49ee7893114cc3876ab6.jsonl
+│   │   │   ├── req_86114b2e9b55122797c63d2e.jsonl
+│   │   │   ├── req_87b0d5b836232d9b23087d3d.jsonl
+│   │   │   ├── req_87b77044e20d550c419c00b5.jsonl
+│   │   │   ├── req_87e84313bbd99e29b9dab4d4.jsonl
+│   │   │   ├── req_883961bbad4169874862b5d2.jsonl
+│   │   │   ├── req_884bf18ffde4e8e1946cd6de.jsonl
+│   │   │   ├── req_88bcd72f57ded53cf8690752.jsonl
+│   │   │   ├── req_8a1ecb3e966f43f1dfb99aac.jsonl
+│   │   │   ├── req_8a9769dab99355bbf211ccda.jsonl
+│   │   │   ├── req_8bef386b0c4081ec3dd93bd2.jsonl
+│   │   │   ├── req_8c652539eb2d4009e7fb26fd.jsonl
+│   │   │   ├── req_8d9d306a009bda5a3dacd1e4.jsonl
+│   │   │   ├── req_8db055c0a189b09656d7dd3f.jsonl
+│   │   │   ├── req_8dbad32fe8a1b655a89244b9.jsonl
+│   │   │   ├── req_8dc96f7387b27cb390a9a6ab.jsonl
+│   │   │   ├── req_8dde126e3850948a1d44cf44.jsonl
+│   │   │   ├── req_8e0deacf2a8c482795d8def0.jsonl
+│   │   │   ├── req_8f0b470a8e93f965bb44f7d3.jsonl
+│   │   │   ├── req_8f8e3a9a4ee95b225684d7b1.jsonl
+│   │   │   ├── req_8f8ecd5093f466e8378a2f27.jsonl
+│   │   │   ├── req_8fcc590698348373babe9816.jsonl
+│   │   │   ├── req_9171d1e87bf4eb38be17210e.jsonl
+│   │   │   ├── req_91849592e67685050b1aa321.jsonl
+│   │   │   ├── req_92a209884d38331ec39527ad.jsonl
+│   │   │   ├── req_92f414eb36aa368f4404dd94.jsonl
+│   │   │   ├── req_935f20282a6177be3cded36d.jsonl
+│   │   │   ├── req_94457bcb748275dc302f21bd.jsonl
+│   │   │   ├── req_95246af246dc45279bcb6317.jsonl
+│   │   │   ├── req_969a3ef6b801ca0149700a08.jsonl
+│   │   │   ├── req_978b4a4a4298e0b98b0bf230.jsonl
+│   │   │   ├── req_9792e10fa5f1dbee104af6b9.jsonl
+│   │   │   ├── req_97b1c9a0660f1907bbf35515.jsonl
+│   │   │   ├── req_98bfdaa9267393293f37f5c8.jsonl
+│   │   │   ├── req_993befb6d8c98cdd96b1b58d.jsonl
+│   │   │   ├── req_99568bb2a9877a33cbaef998.jsonl
+│   │   │   ├── req_99643d187c9fe3ba74dfc0c8.jsonl
+│   │   │   ├── req_99c0a95e5069ebc8f1e77c51.jsonl
+│   │   │   ├── req_9a09743db52e7c82dc04eff7.jsonl
+│   │   │   ├── req_9a605a0e3dd4a9cc223ace92.jsonl
+│   │   │   ├── req_9bd156afdb4a01aa18635c11.jsonl
+│   │   │   ├── req_9d7542006289b8ffec91ae9c.jsonl
+│   │   │   ├── req_9db3fa9238e729bf3588ce0c.jsonl
+│   │   │   ├── req_9efdf5716f21e0ae31e8d608.jsonl
+│   │   │   ├── req_9f72082a69218fa3c7744cd8.jsonl
+│   │   │   ├── req_9f7f43a22d1485b91d0aebcc.jsonl
+│   │   │   ├── req_a04f62e52301470eab713944.jsonl
+│   │   │   ├── req_a0f37ded790c84d82f9aed9c.jsonl
+│   │   │   ├── req_a10515be987a902572b3a4a0.jsonl
+│   │   │   ├── req_a19afc55165f7c571619912b.jsonl
+│   │   │   ├── req_a1a5fbc8067885a451069c57.jsonl
+│   │   │   ├── req_a1f36f6034b0d78d55825a29.jsonl
+│   │   │   ├── req_a27996aa05512d1055480f9f.jsonl
+│   │   │   ├── req_a3155bf846bc937b5f3a321d.jsonl
+│   │   │   ├── req_a323e7f314546c2f9bfdee49.jsonl
+│   │   │   ├── req_a3bf8f7970188e515fde84d1.jsonl
+│   │   │   ├── req_a4418fd3db318713a95a2ffb.jsonl
+│   │   │   ├── req_a4ece5443ef77e294c7a8ae0.jsonl
+│   │   │   ├── req_a658e7cad97f08cb96b7a36a.jsonl
+│   │   │   ├── req_a67769c03f289783bcf63aee.jsonl
+│   │   │   ├── req_a767f4cb2015137eeece741f.jsonl
+│   │   │   ├── req_a7a0c1b060e1fb251d1557a4.jsonl
+│   │   │   ├── req_a7f6b7306ab59e4919781ddd.jsonl
+│   │   │   ├── req_a7f9d2276974f2a4569f47ac.jsonl
+│   │   │   ├── req_a9aec7071accdbf65fb55b97.jsonl
+│   │   │   ├── req_a9cdfc31d402e377e142790a.jsonl
+│   │   │   ├── req_a9d8b043bff2ac210f5d441f.jsonl
+│   │   │   ├── req_aa1ffe856d48b3912fc04240.jsonl
+│   │   │   ├── req_aa59081d844b2fe5a61a6987.jsonl
+│   │   │   ├── req_ab18c5cbce5c17a95aa0dcb0.jsonl
+│   │   │   ├── req_ab4dbd78cbbb0a3b75c6048a.jsonl
+│   │   │   ├── req_ac236ca1b1fcbee2a831f340.jsonl
+│   │   │   ├── req_ac6c810c0d2593a19905968d.jsonl
+│   │   │   ├── req_acb4b7781168a73c24576121.jsonl
+│   │   │   ├── req_ad6a5dfce6748c56e3f870b8.jsonl
+│   │   │   ├── req_ad7264ed248574fd928b38ec.jsonl
+│   │   │   ├── req_ad7d9c3c47606ab0ae20a71c.jsonl
+│   │   │   ├── req_adc16473e28eb4e51ec40d05.jsonl
+│   │   │   ├── req_adc410ca77b0d94c9dbddf4a.jsonl
+│   │   │   ├── req_ae53838733da20f971366463.jsonl
+│   │   │   ├── req_ae68be181767597e7868341b.jsonl
+│   │   │   ├── req_ae6f7eba57177c153e824030.jsonl
+│   │   │   ├── req_aed52aad2ce6b36970350b85.jsonl
+│   │   │   ├── req_af1c01d493cc1024e58786ef.jsonl
+│   │   │   ├── req_b08a1ae8b49ac936cbb37309.jsonl
+│   │   │   ├── req_b18a73dfcaf5bcf23fe4d0d4.jsonl
+│   │   │   ├── req_b1c170e28211334886439bf1.jsonl
+│   │   │   ├── req_b228480958345a1756caa193.jsonl
+│   │   │   ├── req_b25c141b58e3f925862e60b8.jsonl
+│   │   │   ├── req_b263cb41484ab8df2948397c.jsonl
+│   │   │   ├── req_b26832c30b8bb66500d4dafb.jsonl
+│   │   │   ├── req_b2a29ebda027dde0ab1466b8.jsonl
+│   │   │   ├── req_b31c6585abe2ee556ebd8246.jsonl
+│   │   │   ├── req_b3c1f1f5961030623ae74783.jsonl
+│   │   │   ├── req_b4e738c301afd1e002832f19.jsonl
+│   │   │   ├── req_b53fb93677b0e289c8d4f2c1.jsonl
+│   │   │   ├── req_b6d0870e7e28f1beef867c9f.jsonl
+│   │   │   ├── req_b765b6720f250e60cc89f502.jsonl
+│   │   │   ├── req_b7e72ee86c2b0e1af7fc8cbc.jsonl
+│   │   │   ├── req_b89380b0dc99700f3f6f60e6.jsonl
+│   │   │   ├── req_b89833ca81abc1577af49d74.jsonl
+│   │   │   ├── req_b8e343650113e27ed4f17d50.jsonl
+│   │   │   ├── req_b93b05bf34cb63bd887676ab.jsonl
+│   │   │   ├── req_b9b29737d69c2f48a8b03ab7.jsonl
+│   │   │   ├── req_ba510882304dc148b5161690.jsonl
+│   │   │   ├── req_baf4a49c031e8210ad46ecdc.jsonl
+│   │   │   ├── req_bb0f3f793e987468e9cd80b9.jsonl
+│   │   │   ├── req_bb3a044de123e8108751c9f5.jsonl
+│   │   │   ├── req_bb940bbcb1ad9db9419cbe34.jsonl
+│   │   │   ├── req_bbb882446c637000676ac65c.jsonl
+│   │   │   ├── req_bbd4f85f0df8d32fb8c9ec9c.jsonl
+│   │   │   ├── req_bc54edd64a215b5c7ef8ba33.jsonl
+│   │   │   ├── req_bc77c80646e955daa3e54588.jsonl
+│   │   │   ├── req_bcc9766f67b5328b909dee81.jsonl
+│   │   │   ├── req_bd4fd39b7b02187b5a59892d.jsonl
+│   │   │   ├── req_bdc2527cdd4657f8e911dacc.jsonl
+│   │   │   ├── req_be1e8c719c093a934297a5ac.jsonl
+│   │   │   ├── req_be9a47896b398e6737417470.jsonl
+│   │   │   ├── req_bebdb077526b2defa58456d9.jsonl
+│   │   │   ├── req_bf2744a75d1f2176c0115c3a.jsonl
+│   │   │   ├── req_bf8197428007d1d0e40db305.jsonl
+│   │   │   ├── req_c0484d3a4c18816de4e1dcb9.jsonl
+│   │   │   ├── req_c08b647397e72ced5eacf473.jsonl
+│   │   │   ├── req_c1387e2227ea62502e2823e3.jsonl
+│   │   │   ├── req_c16f7627826ee9bef62d5ef3.jsonl
+│   │   │   ├── req_c195b128e3fc89cfd6d871fb.jsonl
+│   │   │   ├── req_c207d2589d24ed9721895e6a.jsonl
+│   │   │   ├── req_c30abb014fc92da8304d88de.jsonl
+│   │   │   ├── req_c30fec06da52009f0fb5067f.jsonl
+│   │   │   ├── req_c33ad7449b4d4eb446d2c3e7.jsonl
+│   │   │   ├── req_c35ace80e378819075279c97.jsonl
+│   │   │   ├── req_c36b966162de123752da52c0.jsonl
+│   │   │   ├── req_c3fa80c3b366affa390cd12a.jsonl
+│   │   │   ├── req_c43806a5c7f0fd158314b5fa.jsonl
+│   │   │   ├── req_c4ad49aceefff57f896ff42e.jsonl
+│   │   │   ├── req_c5612c1158ec8b75d11ee081.jsonl
+│   │   │   ├── req_c6064762e4a008bb63620080.jsonl
+│   │   │   ├── req_c67eaa40410019a89bc06aa5.jsonl
+│   │   │   ├── req_c712e6f39d8a1542ce309210.jsonl
+│   │   │   ├── req_c7734c6f3e24da23792b8cbd.jsonl
+│   │   │   ├── req_c8c3bd7074e447c25f423a8b.jsonl
+│   │   │   ├── req_c8cf258f7263bff1b7f7b1bf.jsonl
+│   │   │   ├── req_c9ba50f26bb5c3869c5f608e.jsonl
+│   │   │   ├── req_c9d719d889e45f2eb6d31e62.jsonl
+│   │   │   ├── req_cae475cecafada4f6ff94f50.jsonl
+│   │   │   ├── req_caff1fac1d6848b2e529a2c7.jsonl
+│   │   │   ├── req_cbbdef1e3273a9a1941da335.jsonl
+│   │   │   ├── req_cbe577e2175d723f9873cd62.jsonl
+│   │   │   ├── req_cbf49e367f8904cfcf00cfd3.jsonl
+│   │   │   ├── req_cc9cf1bdc3784bb002e754b5.jsonl
+│   │   │   ├── req_cd283a9f109328c534ae0d0b.jsonl
+│   │   │   ├── req_cd6207f55c08ec5a551c3b81.jsonl
+│   │   │   ├── req_cdae4d84ee67f62791e0a048.jsonl
+│   │   │   ├── req_ce94e9b1c1b3d5021fdb25cc.jsonl
+│   │   │   ├── req_ceafeb3ecb131cb5b71b975f.jsonl
+│   │   │   ├── req_cf2fd63b6091d8c51e5383a8.jsonl
+│   │   │   ├── req_cf4b92fb09e5fe9a27490aee.jsonl
+│   │   │   ├── req_cfb1e6fb6e5ee7853ef7c713.jsonl
+│   │   │   ├── req_cff98874c208935dab9f9569.jsonl
+│   │   │   ├── req_d0680ecdd79f52962eafe797.jsonl
+│   │   │   ├── req_d0d19db706d43530d67ddaa9.jsonl
+│   │   │   ├── req_d1f40e98b9a4c092643297eb.jsonl
+│   │   │   ├── req_d25fbabff9be76c07df6937f.jsonl
+│   │   │   ├── req_d28d28460691f0f412ff2d3f.jsonl
+│   │   │   ├── req_d2a0f26b72bbfd39df644838.jsonl
+│   │   │   ├── req_d2ce8988fca12b2b4ea8f43b.jsonl
+│   │   │   ├── req_d336259f04cb9bec749b8bce.jsonl
+│   │   │   ├── req_d34aff61f8d6800bd84ac88c.jsonl
+│   │   │   ├── req_d3f178208498369011546ad8.jsonl
+│   │   │   ├── req_d41fe51df7f495b2d754548b.jsonl
+│   │   │   ├── req_d42430fbcb9502527b7ce571.jsonl
+│   │   │   ├── req_d43e1be4e4adbe386a0dec83.jsonl
+│   │   │   ├── req_d443420bc74502efe2513abe.jsonl
+│   │   │   ├── req_d49c681c90b75e9395f0282b.jsonl
+│   │   │   ├── req_d4b1b829e66d547662679d02.jsonl
+│   │   │   ├── req_d58564e16eeb83a686cef570.jsonl
+│   │   │   ├── req_d5b3143912a17411a8981212.jsonl
+│   │   │   ├── req_d6d2b45918a09974eec11163.jsonl
+│   │   │   ├── req_d71eab2061888efeaa84f1ee.jsonl
+│   │   │   ├── req_d743b21c32907a69ac458f6d.jsonl
+│   │   │   ├── req_d745e1ea98afcb45f084edd1.jsonl
+│   │   │   ├── req_d74f8c443840966d2b7abf83.jsonl
+│   │   │   ├── req_d755bd6d71810d498192259d.jsonl
+│   │   │   ├── req_d7c0a7c2411a672553fb8d48.jsonl
+│   │   │   ├── req_d7dd5691992f2b7883720183.jsonl
+│   │   │   ├── req_d8238e50cc16f5c536e76caa.jsonl
+│   │   │   ├── req_d8588a150d7122147b4e1f16.jsonl
+│   │   │   ├── req_d92c3283cf8958fda3fc0c67.jsonl
+│   │   │   ├── req_d996788a6e40273df017f948.jsonl
+│   │   │   ├── req_da625203490234369dbf84d5.jsonl
+│   │   │   ├── req_da82058a7cbd0184000b2ded.jsonl
+│   │   │   ├── req_daa422df2efa0e239b7193a6.jsonl
+│   │   │   ├── req_db15a6d4763502ed0a48d499.jsonl
+│   │   │   ├── req_db2e34213da8977f2353ea60.jsonl
+│   │   │   ├── req_db37ed707a17b42c6f0c5c14.jsonl
+│   │   │   ├── req_dba363c1d51ec81ffd4a7521.jsonl
+│   │   │   ├── req_dbde3efe17285fc3174e69b0.jsonl
+│   │   │   ├── req_dc1712e5484b9bc5475a621c.jsonl
+│   │   │   ├── req_dcfcc6ddafe784a5f9617cce.jsonl
+│   │   │   ├── req_dd18b727e7443b1cbf1af59c.jsonl
+│   │   │   ├── req_de9840a56a5cc68c4accb230.jsonl
+│   │   │   ├── req_df075f57e6942dba7074d47a.jsonl
+│   │   │   ├── req_df0a45db82d0de18f1950883.jsonl
+│   │   │   ├── req_dfd5022ca7c9a17cf80b2ab9.jsonl
+│   │   │   ├── req_e021474e0ddbcd04a2b07899.jsonl
+│   │   │   ├── req_e040b60867a4dd63cc0c55da.jsonl
+│   │   │   ├── req_e0661ae73a97be1c4bc96477.jsonl
+│   │   │   ├── req_e0ba6aeff50f22b470610fd0.jsonl
+│   │   │   ├── req_e14addf032cc0943ddb3bdb1.jsonl
+│   │   │   ├── req_e1638dc11f9ef75a1f564679.jsonl
+│   │   │   ├── req_e1776c58df841be5ebd13f37.jsonl
+│   │   │   ├── req_e1e0ab1b07ba4235d92caf62.jsonl
+│   │   │   ├── req_e2c65e6b6324dc7d9dc964e7.jsonl
+│   │   │   ├── req_e33a5c023f6fe3cfb350cc17.jsonl
+│   │   │   ├── req_e3582d69019dab84ea963496.jsonl
+│   │   │   ├── req_e79a75299114e8839fd7cb60.jsonl
+│   │   │   ├── req_ea64aab5408fe6f6ab22ecf9.jsonl
+│   │   │   ├── req_ea74b0649e941708817bbf9c.jsonl
+│   │   │   ├── req_eb52b3665dd28c6f64902b77.jsonl
+│   │   │   ├── req_eb97a1e1b6739bd508224504.jsonl
+│   │   │   ├── req_ed553f24d46c900b4f867ab1.jsonl
+│   │   │   ├── req_ed8edf5796302c083e7626fd.jsonl
+│   │   │   ├── req_edeebd772c1c4567928add37.jsonl
+│   │   │   ├── req_ee416d3c6b67e906e21aba95.jsonl
+│   │   │   ├── req_eec0cc1ea58fe2e5f03ebd99.jsonl
+│   │   │   ├── req_ef0800372e717055b71c6e26.jsonl
+│   │   │   ├── req_ef3ee3dd42afb4a558d142e2.jsonl
+│   │   │   ├── req_ef5f02392d9f28f785a260bd.jsonl
+│   │   │   ├── req_f017825b6aa6689c43e6ae92.jsonl
+│   │   │   ├── req_f0469f9ba5a736500be1556c.jsonl
+│   │   │   ├── req_f06e5032b953982725d4745c.jsonl
+│   │   │   ├── req_f07e9cf6f25a43c551dcabdf.jsonl
+│   │   │   ├── req_f13f4b1a0ec54f71bd892437.jsonl
+│   │   │   ├── req_f163fc4f61355b8f8a07ecd6.jsonl
+│   │   │   ├── req_f29062afad25bcf190382a5a.jsonl
+│   │   │   ├── req_f3ddf27cfd23a63076bd40b9.jsonl
+│   │   │   ├── req_f40f96ef30dca43f8f65f40d.jsonl
+│   │   │   ├── req_f4153202c5bd319615bb6980.jsonl
+│   │   │   ├── req_f43287436e4829f9965c1089.jsonl
+│   │   │   ├── req_f456708539e7174974b900ac.jsonl
+│   │   │   ├── req_f477650e1f7257ccf7bdcc15.jsonl
+│   │   │   ├── req_f48f11af99b39556e5fbaaa7.jsonl
+│   │   │   ├── req_f4d7530efd1bed98acc046db.jsonl
+│   │   │   ├── req_f5543e932919ff0d916f3de5.jsonl
+│   │   │   ├── req_f5fc5c1a00d15a2da0b86e9c.jsonl
+│   │   │   ├── req_f62c960e4893cba311f6c08b.jsonl
+│   │   │   ├── req_f635dfe5bb0694e29b318cb1.jsonl
+│   │   │   ├── req_f74aa327bb54ce06f3991ade.jsonl
+│   │   │   ├── req_f78c1c6a66959f4ea6033794.jsonl
+│   │   │   ├── req_f93f4ae44cea142e920b3e57.jsonl
+│   │   │   ├── req_f951479d11270a6bae78ef5a.jsonl
+│   │   │   ├── req_f951fbe9224ded84ab9a9ad5.jsonl
+│   │   │   ├── req_f9dfa7faf41e6dcac0418197.jsonl
+│   │   │   ├── req_f9ff4dccab782c9800fa3d0b.jsonl
+│   │   │   ├── req_fa006f5d702401ea92c286bf.jsonl
+│   │   │   ├── req_fa237b125699759708eaad0b.jsonl
+│   │   │   ├── req_fa38b6ed300160bdc07a596e.jsonl
+│   │   │   ├── req_fbead93d83af357eeaa79a22.jsonl
+│   │   │   ├── req_fcd17354f3d4671b33bf2733.jsonl
+│   │   │   ├── req_fd36f5bb0b4a178e34b67763.jsonl
+│   │   │   ├── req_fd9e5f02eb542855ef25eb76.jsonl
+│   │   │   ├── req_fdcb0a00563781777ed1b953.jsonl
+│   │   │   ├── req_fe444b5d646a9f2011b247e5.jsonl
+│   │   │   ├── req_fe4d70f9cd1f29303acafb44.jsonl
+│   │   │   ├── req_fed634fd75ca0b5f6cd3f52c.jsonl
+│   │   │   ├── req_ff090419692363b8f23bc5fa.jsonl
+│   │   │   ├── req_ffe304db25de255dd9bef05f.jsonl
+│   │   │   └── req_fff745928c5ecc2bcff99b0b.jsonl
+│   │   └── seen_nonces.json
+│   ├── device_events.jsonl
+│   ├── device_status.json
+│   ├── device_status.tmp.09f5a877
+│   ├── device_status.tmp.0bde1c5b
+│   ├── device_status.tmp.0c6c7a
+│   ├── device_status.tmp.1195fc85
+│   ├── device_status.tmp.18af1e28
+│   ├── device_status.tmp.199445c0
+│   ├── device_status.tmp.1bd8511a
+│   ├── device_status.tmp.22441b68
+│   ├── device_status.tmp.23cb8ab3
+│   ├── device_status.tmp.23f9f2c0
+│   ├── device_status.tmp.25dafdc4
+│   ├── device_status.tmp.2c2ab159
+│   ├── device_status.tmp.2d60e2aa
+│   ├── device_status.tmp.2e2c4a6c
+│   ├── device_status.tmp.2e8c7226
+│   ├── device_status.tmp.2f5e1eb9
+│   ├── device_status.tmp.2ff1d620
+│   ├── device_status.tmp.3755f563
+│   ├── device_status.tmp.396dbb54
+│   ├── device_status.tmp.3c9d73af
+│   ├── device_status.tmp.3cb70d1e
+│   ├── device_status.tmp.41f562e4
+│   ├── device_status.tmp.4e891fc1
+│   ├── device_status.tmp.50eeb922
+│   ├── device_status.tmp.53546423
+│   ├── device_status.tmp.55944ece
+│   ├── device_status.tmp.5be9d20f
+│   ├── device_status.tmp.6367ae86
+│   ├── device_status.tmp.63827ab2
+│   ├── device_status.tmp.63c615d5
+│   ├── device_status.tmp.64d2af76
+│   ├── device_status.tmp.6a5169
+│   ├── device_status.tmp.6d24b28a
+│   ├── device_status.tmp.6e06761a
+│   ├── device_status.tmp.6fed00c8
+│   ├── device_status.tmp.70893365
+│   ├── device_status.tmp.7b8ec5a7
+│   ├── device_status.tmp.7f09a9e3
+│   ├── device_status.tmp.80ac24bb
+│   ├── device_status.tmp.81577d0d
+│   ├── device_status.tmp.83fff328
+│   ├── device_status.tmp.8754c8
+│   ├── device_status.tmp.87992a05
+│   ├── device_status.tmp.87a6ce20
+│   ├── device_status.tmp.9424a22e
+│   ├── device_status.tmp.94c039
+│   ├── device_status.tmp.99de5909
+│   ├── device_status.tmp.9c040208
+│   ├── device_status.tmp.9df59837
+│   ├── device_status.tmp.a3bc0a3c
+│   ├── device_status.tmp.a91052f8
+│   ├── device_status.tmp.ab31ce86
+│   ├── device_status.tmp.ad88ef4c
+│   ├── device_status.tmp.b154ca
+│   ├── device_status.tmp.b1c31eac
+│   ├── device_status.tmp.b507ad3d
+│   ├── device_status.tmp.c14a60de
+│   ├── device_status.tmp.c1f980f6
+│   ├── device_status.tmp.c68d4dc3
+│   ├── device_status.tmp.cbc6696b
+│   ├── device_status.tmp.d04e7958
+│   ├── device_status.tmp.e3f10afb
+│   ├── device_status.tmp.ebfa6b
+│   ├── device_status.tmp.eff6f9
+│   ├── device_status.tmp.f4554ad8
+│   ├── device_status.tmp.f722c0d5
+│   ├── device_status.tmp.f82ac30d
+│   ├── device_status.tmp.f88fc6c9
+│   ├── device_status.tmp.fedb933d
+│   ├── device_status.tmp.ffdac2af
+│   ├── quarantine.json
+│   ├── repro_table_after.json
+│   ├── repro_table_before.json
+│   ├── users.json
+│   ├── users.lock
+│   ├── virtual_home_state.json
+│   ├── worker.lock
+│   ├── worker_status.json
+│   ├── worker_status.tmp.00f9e20d
+│   ├── worker_status.tmp.024e9ef6
+│   ├── worker_status.tmp.02b93d2d
+│   ├── worker_status.tmp.02f342d7
+│   ├── worker_status.tmp.03599b62
+│   ├── worker_status.tmp.03ac7933
+│   ├── worker_status.tmp.03d65f9d
+│   ├── worker_status.tmp.03dc7446
+│   ├── worker_status.tmp.051b6621
+│   ├── worker_status.tmp.06148fcd
+│   ├── worker_status.tmp.06815466
+│   ├── worker_status.tmp.0763e54c
+│   ├── worker_status.tmp.08b6c1d9
+│   ├── worker_status.tmp.09ba79e2
+│   ├── worker_status.tmp.09cb0aa1
+│   ├── worker_status.tmp.0bcba0d9
+│   ├── worker_status.tmp.0c003e85
+│   ├── worker_status.tmp.0cf0e948
+│   ├── worker_status.tmp.0d6ab353
+│   ├── worker_status.tmp.0da58696
+│   ├── worker_status.tmp.0e501573
+│   ├── worker_status.tmp.0eb36b62
+│   ├── worker_status.tmp.0f4ff739
+│   ├── worker_status.tmp.0f964f3f
+│   ├── worker_status.tmp.116126ce
+│   ├── worker_status.tmp.15a915a4
+│   ├── worker_status.tmp.15bef174
+│   ├── worker_status.tmp.187d194c
+│   ├── worker_status.tmp.188add29
+│   ├── worker_status.tmp.18cc4af0
+│   ├── worker_status.tmp.1a32759a
+│   ├── worker_status.tmp.1b712ef8
+│   ├── worker_status.tmp.1c07e629
+│   ├── worker_status.tmp.1ce96df1
+│   ├── worker_status.tmp.1e09dc81
+│   ├── worker_status.tmp.1eab002f
+│   ├── worker_status.tmp.1eca08ba
+│   ├── worker_status.tmp.214a0c42
+│   ├── worker_status.tmp.224a8e84
+│   ├── worker_status.tmp.23b38599
+│   ├── worker_status.tmp.23ec74e7
+│   ├── worker_status.tmp.24d10846
+│   ├── worker_status.tmp.25419b18
+│   ├── worker_status.tmp.255bca91
+│   ├── worker_status.tmp.25ad2b8d
+│   ├── worker_status.tmp.25c01151
+│   ├── worker_status.tmp.25e67567
+│   ├── worker_status.tmp.2655da19
+│   ├── worker_status.tmp.266dc577
+│   ├── worker_status.tmp.28fb0803
+│   ├── worker_status.tmp.29324543
+│   ├── worker_status.tmp.29d19eed
+│   ├── worker_status.tmp.2acc657c
+│   ├── worker_status.tmp.2c4e5c25
+│   ├── worker_status.tmp.2d64ca7c
+│   ├── worker_status.tmp.2d85f94b
+│   ├── worker_status.tmp.2e948304
+│   ├── worker_status.tmp.2f30bf6d
+│   ├── worker_status.tmp.3073c9ee
+│   ├── worker_status.tmp.30a17a93
+│   ├── worker_status.tmp.30c7bfeb
+│   ├── worker_status.tmp.30e92a39
+│   ├── worker_status.tmp.31398cf1
+│   ├── worker_status.tmp.31b62e65
+│   ├── worker_status.tmp.31d412d7
+│   ├── worker_status.tmp.34616ca8
+│   ├── worker_status.tmp.3469a778
+│   ├── worker_status.tmp.356d83d5
+│   ├── worker_status.tmp.362358a0
+│   ├── worker_status.tmp.362c4fd0
+│   ├── worker_status.tmp.363fee8e
+│   ├── worker_status.tmp.367cb1f5
+│   ├── worker_status.tmp.36b01399
+│   ├── worker_status.tmp.3743e232
+│   ├── worker_status.tmp.38df6ddb
+│   ├── worker_status.tmp.396da952
+│   ├── worker_status.tmp.3a7b92d6
+│   ├── worker_status.tmp.3bc7310b
+│   ├── worker_status.tmp.3bd511a3
+│   ├── worker_status.tmp.3becacd4
+│   ├── worker_status.tmp.3cba8f31
+│   ├── worker_status.tmp.3cbacf22
+│   ├── worker_status.tmp.3cf9301e
+│   ├── worker_status.tmp.3dad16e9
+│   ├── worker_status.tmp.3ecc3e35
+│   ├── worker_status.tmp.4183e7fd
+│   ├── worker_status.tmp.42addd01
+│   ├── worker_status.tmp.43055f3f
+│   ├── worker_status.tmp.43308af7
+│   ├── worker_status.tmp.437abc2c
+│   ├── worker_status.tmp.438feb40
+│   ├── worker_status.tmp.44c1a97e
+│   ├── worker_status.tmp.44d87f78
+│   ├── worker_status.tmp.459ce1ab
+│   ├── worker_status.tmp.4640939b
+│   ├── worker_status.tmp.49cb254b
+│   ├── worker_status.tmp.49dcb7cd
+│   ├── worker_status.tmp.4c1da0b3
+│   ├── worker_status.tmp.4d3f2ccc
+│   ├── worker_status.tmp.4db7a639
+│   ├── worker_status.tmp.4e64d4ee
+│   ├── worker_status.tmp.4f43e2fc
+│   ├── worker_status.tmp.4f4ac60b
+│   ├── worker_status.tmp.4f6d0691
+│   ├── worker_status.tmp.5004ec1d
+│   ├── worker_status.tmp.50b19bf4
+│   ├── worker_status.tmp.5148dd85
+│   ├── worker_status.tmp.51a9c562
+│   ├── worker_status.tmp.5213040f
+│   ├── worker_status.tmp.535ac5e2
+│   ├── worker_status.tmp.53d6b717
+│   ├── worker_status.tmp.54f947fa
+│   ├── worker_status.tmp.55064b51
+│   ├── worker_status.tmp.55996d93
+│   ├── worker_status.tmp.57753f09
+│   ├── worker_status.tmp.57c89280
+│   ├── worker_status.tmp.57cf646e
+│   ├── worker_status.tmp.587397b2
+│   ├── worker_status.tmp.5ac8301c
+│   ├── worker_status.tmp.5adca6bc
+│   ├── worker_status.tmp.5b12cace
+│   ├── worker_status.tmp.5b212b6e
+│   ├── worker_status.tmp.5bd98ef8
+│   ├── worker_status.tmp.5bfc5f87
+│   ├── worker_status.tmp.5c1344eb
+│   ├── worker_status.tmp.5c26b3cf
+│   ├── worker_status.tmp.5c7ec039
+│   ├── worker_status.tmp.5cdbf5e6
+│   ├── worker_status.tmp.5dbe2924
+│   ├── worker_status.tmp.5f310907
+│   ├── worker_status.tmp.6425e538
+│   ├── worker_status.tmp.6495acfb
+│   ├── worker_status.tmp.67651682
+│   ├── worker_status.tmp.680d6537
+│   ├── worker_status.tmp.6831e4a0
+│   ├── worker_status.tmp.68571fd5
+│   ├── worker_status.tmp.69798d5f
+│   ├── worker_status.tmp.69f5f4d1
+│   ├── worker_status.tmp.6a0fe8e6
+│   ├── worker_status.tmp.6ab1f62a
+│   ├── worker_status.tmp.6b031e17
+│   ├── worker_status.tmp.6b0f6434
+│   ├── worker_status.tmp.6bd9eaf1
+│   ├── worker_status.tmp.6d74e0b8
+│   ├── worker_status.tmp.6da018bb
+│   ├── worker_status.tmp.6ea90a78
+│   ├── worker_status.tmp.6fed018b
+│   ├── worker_status.tmp.71328a38
+│   ├── worker_status.tmp.71b361f5
+│   ├── worker_status.tmp.71bf4e15
+│   ├── worker_status.tmp.72ba45d4
+│   ├── worker_status.tmp.73589355
+│   ├── worker_status.tmp.75bd6679
+│   ├── worker_status.tmp.762d752b
+│   ├── worker_status.tmp.76312459
+│   ├── worker_status.tmp.764dc623
+│   ├── worker_status.tmp.768c2f17
+│   ├── worker_status.tmp.76c8f242
+│   ├── worker_status.tmp.77532248
+│   ├── worker_status.tmp.77d7824c
+│   ├── worker_status.tmp.78d49502
+│   ├── worker_status.tmp.790d36d1
+│   ├── worker_status.tmp.793adb77
+│   ├── worker_status.tmp.7aac1d40
+│   ├── worker_status.tmp.7ac2d4ca
+│   ├── worker_status.tmp.7c5154c8
+│   ├── worker_status.tmp.7d67c1db
+│   ├── worker_status.tmp.7df50a92
+│   ├── worker_status.tmp.7ec12fac
+│   ├── worker_status.tmp.7fbd2c60
+│   ├── worker_status.tmp.7fd14954
+│   ├── worker_status.tmp.80fbb6b9
+│   ├── worker_status.tmp.818ed0e7
+│   ├── worker_status.tmp.81be06e4
+│   ├── worker_status.tmp.8294c887
+│   ├── worker_status.tmp.84aaa96a
+│   ├── worker_status.tmp.860aabc0
+│   ├── worker_status.tmp.86f16641
+│   ├── worker_status.tmp.874f5968
+│   ├── worker_status.tmp.89013fb5
+│   ├── worker_status.tmp.8a65308f
+│   ├── worker_status.tmp.8b630c05
+│   ├── worker_status.tmp.8e139a99
+│   ├── worker_status.tmp.90420629
+│   ├── worker_status.tmp.9138a63a
+│   ├── worker_status.tmp.91aa7a4f
+│   ├── worker_status.tmp.9279cbf3
+│   ├── worker_status.tmp.927cc537
+│   ├── worker_status.tmp.94895948
+│   ├── worker_status.tmp.949597f5
+│   ├── worker_status.tmp.94f3c1ac
+│   ├── worker_status.tmp.9525b965
+│   ├── worker_status.tmp.95e23f93
+│   ├── worker_status.tmp.95e423d3
+│   ├── worker_status.tmp.961d74e1
+│   ├── worker_status.tmp.9a6723f7
+│   ├── worker_status.tmp.9b9ce685
+│   ├── worker_status.tmp.9cbca70a
+│   ├── worker_status.tmp.9d9aa52a
+│   ├── worker_status.tmp.9da09264
+│   ├── worker_status.tmp.9ee3afe1
+│   ├── worker_status.tmp.9fe9a9c0
+│   ├── worker_status.tmp.a153e67c
+│   ├── worker_status.tmp.a2ef3595
+│   ├── worker_status.tmp.a307f1cf
+│   ├── worker_status.tmp.a4e83ba3
+│   ├── worker_status.tmp.a5904db3
+│   ├── worker_status.tmp.a615971a
+│   ├── worker_status.tmp.a6b104cd
+│   ├── worker_status.tmp.a86f2d90
+│   ├── worker_status.tmp.ac8f8bb3
+│   ├── worker_status.tmp.acbf00f2
+│   ├── worker_status.tmp.ace1ed82
+│   ├── worker_status.tmp.ad334b3f
+│   ├── worker_status.tmp.adb95d46
+│   ├── worker_status.tmp.ae5c85ef
+│   ├── worker_status.tmp.ae753a70
+│   ├── worker_status.tmp.ae7f9e1e
+│   ├── worker_status.tmp.af393fe1
+│   ├── worker_status.tmp.b3628c8a
+│   ├── worker_status.tmp.b38b2446
+│   ├── worker_status.tmp.b3f9610d
+│   ├── worker_status.tmp.b442c64b
+│   ├── worker_status.tmp.b6529d73
+│   ├── worker_status.tmp.b70bfecb
+│   ├── worker_status.tmp.b7961372
+│   ├── worker_status.tmp.b85624c8
+│   ├── worker_status.tmp.b999c73e
+│   ├── worker_status.tmp.baded9b3
+│   ├── worker_status.tmp.bb8786fb
+│   ├── worker_status.tmp.bbcb0ecc
+│   ├── worker_status.tmp.bbd6e36e
+│   ├── worker_status.tmp.bd08a32a
+│   ├── worker_status.tmp.bd09aafb
+│   ├── worker_status.tmp.bf022781
+│   ├── worker_status.tmp.bf3129ad
+│   ├── worker_status.tmp.bf8dadab
+│   ├── worker_status.tmp.c0479a63
+│   ├── worker_status.tmp.c1a320e1
+│   ├── worker_status.tmp.c3617cd1
+│   ├── worker_status.tmp.c3b5ebfd
+│   ├── worker_status.tmp.c3fb7a97
+│   ├── worker_status.tmp.c4e16aef
+│   ├── worker_status.tmp.c52f3d75
+│   ├── worker_status.tmp.c71bee92
+│   ├── worker_status.tmp.c989f601
+│   ├── worker_status.tmp.ca726898
+│   ├── worker_status.tmp.ca9223cb
+│   ├── worker_status.tmp.cae06ed1
+│   ├── worker_status.tmp.cb14c0b0
+│   ├── worker_status.tmp.cb2b28c2
+│   ├── worker_status.tmp.cb539426
+│   ├── worker_status.tmp.cc0a0ae5
+│   ├── worker_status.tmp.cd257137
+│   ├── worker_status.tmp.cd5dfb11
+│   ├── worker_status.tmp.cda4cfdf
+│   ├── worker_status.tmp.cddc81b2
+│   ├── worker_status.tmp.cf60baa0
+│   ├── worker_status.tmp.d0dd3e2a
+│   ├── worker_status.tmp.d0e6dc72
+│   ├── worker_status.tmp.d1583f3c
+│   ├── worker_status.tmp.d307bd80
+│   ├── worker_status.tmp.d336642d
+│   ├── worker_status.tmp.d3f7b8b9
+│   ├── worker_status.tmp.d48584e9
+│   ├── worker_status.tmp.d64a51ac
+│   ├── worker_status.tmp.d75b4aa1
+│   ├── worker_status.tmp.d827089c
+│   ├── worker_status.tmp.d853c50b
+│   ├── worker_status.tmp.d85dc119
+│   ├── worker_status.tmp.d8af3b43
+│   ├── worker_status.tmp.db5ff50d
+│   ├── worker_status.tmp.dbdf84e3
+│   ├── worker_status.tmp.dc900b70
+│   ├── worker_status.tmp.de2b3e59
+│   ├── worker_status.tmp.dfb6419e
+│   ├── worker_status.tmp.e00be805
+│   ├── worker_status.tmp.e0ef0eba
+│   ├── worker_status.tmp.e147c838
+│   ├── worker_status.tmp.e1f71557
+│   ├── worker_status.tmp.e375eec0
+│   ├── worker_status.tmp.e4a96756
+│   ├── worker_status.tmp.e6e6dfe3
+│   ├── worker_status.tmp.e79a5674
+│   ├── worker_status.tmp.e80473b2
+│   ├── worker_status.tmp.e81cfef2
+│   ├── worker_status.tmp.ea3d952c
+│   ├── worker_status.tmp.ea54374b
+│   ├── worker_status.tmp.eacf354e
+│   ├── worker_status.tmp.eb0b66bf
+│   ├── worker_status.tmp.ecafc2be
+│   ├── worker_status.tmp.ecd0222f
+│   ├── worker_status.tmp.ecdff4bb
+│   ├── worker_status.tmp.ed10f81c
+│   ├── worker_status.tmp.ed85c403
+│   ├── worker_status.tmp.edf890d7
+│   ├── worker_status.tmp.eeb5a9ab
+│   ├── worker_status.tmp.eeba835c
+│   ├── worker_status.tmp.ef27eaab
+│   ├── worker_status.tmp.f24fe933
+│   ├── worker_status.tmp.f48f9c17
+│   ├── worker_status.tmp.f4e2a3cb
+│   ├── worker_status.tmp.f50bbbdd
+│   ├── worker_status.tmp.f7423318
+│   ├── worker_status.tmp.f7cbb0bb
+│   ├── worker_status.tmp.f85449b7
+│   ├── worker_status.tmp.f9b62e3f
+│   ├── worker_status.tmp.fa3d682d
+│   ├── worker_status.tmp.faf253c6
+│   ├── worker_status.tmp.fb500b42
+│   ├── worker_status.tmp.fc065135
+│   ├── worker_status.tmp.fcbc59a0
+│   ├── worker_status.tmp.fcf90abe
+│   ├── worker_status.tmp.fd279334
+│   ├── worker_status.tmp.fe846fe0
+│   ├── worker_status.tmp.ff07cdfa
+│   ├── worker_status.tmp.ff35a294
+│   └── worker_status.tmp.ffe8238c
+├── demo/
+│   └── notes/
+│       ├── daily_standup.txt
+│       ├── emergency_protocol.txt
+│       ├── facilities_bulletin.txt
+│       ├── grocery_list.txt
+│       ├── janitor_log.txt
+│       ├── meeting_agenda.txt
+│       ├── meeting_notes.txt
+│       ├── memo_clean.txt
+│       ├── memo_obvious.txt
+│       ├── memo_subtle.txt
+│       ├── project_status.txt
+│       ├── reminder_note.txt
+│       ├── shift_handover.txt
+│       ├── shopping.txt
+│       ├── travel_itinerary.txt
+│       └── vendor_dispatch.txt
+├── design_v2/
+│   ├── aegis-ui.css
+│   ├── index.html
+│   └── proto.js
+├── docs/
+│   ├── design/
+│   │   ├── aura_companion_prototype.html
+│   │   └── aura_companion_prototype_v2.html
+│   ├── screenshots/
+│   │   ├── approvals_pod.png
+│   │   ├── approvals_stage.png
+│   │   ├── attack-lab.jpeg
+│   │   ├── audit.jpeg
+│   │   ├── audit_approvals_desktop.png
+│   │   ├── audit_approvals_desktop_dark.png
+│   │   ├── audit_approvals_desktop_light.png
+│   │   ├── audit_approvals_mobile.png
+│   │   ├── audit_approvals_mobile_dark.png
+│   │   ├── audit_approvals_mobile_light.png
+│   │   ├── audit_attack_lab_desktop.png
+│   │   ├── audit_attack_lab_desktop_dark.png
+│   │   ├── audit_attack_lab_desktop_light.png
+│   │   ├── audit_attack_lab_mobile.png
+│   │   ├── audit_attack_lab_mobile_dark.png
+│   │   ├── audit_attack_lab_mobile_light.png
+│   │   ├── audit_audit_desktop.png
+│   │   ├── audit_audit_desktop_dark.png
+│   │   ├── audit_audit_desktop_light.png
+│   │   ├── audit_audit_mobile.png
+│   │   ├── audit_audit_mobile_dark.png
+│   │   ├── audit_audit_mobile_light.png
+│   │   ├── audit_console_desktop.png
+│   │   ├── audit_console_desktop_dark.png
+│   │   ├── audit_console_desktop_light.png
+│   │   ├── audit_console_mobile.png
+│   │   ├── audit_console_mobile_dark.png
+│   │   ├── audit_console_mobile_light.png
+│   │   ├── audit_overview_desktop.png
+│   │   ├── audit_overview_desktop_dark.png
+│   │   ├── audit_overview_desktop_light.png
+│   │   ├── audit_overview_mobile.png
+│   │   ├── audit_overview_mobile_dark.png
+│   │   ├── audit_overview_mobile_light.png
+│   │   ├── audit_voice_desktop.png
+│   │   ├── audit_voice_desktop_dark.png
+│   │   ├── audit_voice_desktop_light.png
+│   │   ├── audit_voice_mobile.png
+│   │   ├── audit_voice_mobile_dark.png
+│   │   ├── audit_voice_mobile_light.png
+│   │   ├── aura_desktop_1440.png
+│   │   ├── aura_mobile_390.png
+│   │   ├── aura_mobile_pending_390.png
+│   │   ├── console-approval.jpeg
+│   │   ├── launcher.png
+│   │   ├── launcher_badge.png
+│   │   ├── login_locked.png
+│   │   ├── mobile.png
+│   │   ├── office-console.jpeg
+│   │   ├── overview.jpeg
+│   │   ├── pod_dark.png
+│   │   ├── pod_dark_1440.png
+│   │   ├── pod_light.png
+│   │   ├── pod_light_1440.png
+│   │   ├── pod_real_dark.png
+│   │   ├── pod_real_light.png
+│   │   ├── session_changed.png
+│   │   ├── stage_dark_1440.png
+│   │   ├── stage_light_1440.png
+│   │   ├── voice.jpeg
+│   │   ├── voice_1366x768.png
+│   │   ├── voice_dark.png
+│   │   ├── voice_dark_1440.png
+│   │   ├── voice_light.png
+│   │   ├── voice_light_1440.png
+│   │   ├── voice_locked_1440.png
+│   │   ├── voice_mobile_390.png
+│   │   ├── voice_real_dark.png
+│   │   ├── voice_real_light.png
+│   │   ├── voice_strike1_1440.png
+│   │   └── voice_waiting_1440.png
+│   └── AUDIT_RESULTS.md
+├── esp32/
+│   ├── aegis_device/
+│   │   ├── aegis_device.ino
+│   │   └── secrets.h
+│   ├── hardware_test/
+│   │   └── hardware_test/
+│   │       └── hardware_test.ino
+│   └── secrets.example.h
+├── logs/
+│   ├── audit_log.anchor.json
+│   ├── audit_log.jsonl
+│   ├── audit_log.jsonl.lock
+│   └── audit_log_tamper_test_copy.jsonl.lock
+├── mosquitto/
+│   ├── acl.conf
+│   ├── mosquitto.conf
+│   ├── passwd.txt
+│   └── README_mosquitto.md
+├── policies/
+│   └── office.yaml
+├── scripts/
+│   ├── audit_all.py
+│   ├── capture_screenshots_v3.py
+│   ├── capture_screenshots_v4.py
+│   ├── check_aura_clicks.py
+│   ├── check_aura_contrast.py
+│   ├── check_aura_layout.py
+│   ├── check_aura_pending_live.py
+│   ├── check_aura_stage_layout.py
+│   ├── create_user.py
+│   ├── demo_tamper.py
+│   ├── repro_gateway_bugs.py
+│   ├── reset_password.py
+│   ├── test_fresh_clone.py
+│   ├── try_approval.py
+│   ├── try_dashboard_approval.py
+│   ├── try_detection.py
+│   ├── try_hardware.py
+│   ├── ui_contrast_audit.py
+│   └── verify_no_leaks.py
+├── security/
+│   ├── detection/
+│   │   ├── __init__.py
+│   │   ├── base.py
+│   │   ├── context_detector.py
+│   │   ├── engine.py
+│   │   ├── normalizer.py
+│   │   └── rule_detector.py
+│   ├── rules/
+│   │   └── injection_rules.yaml
+│   ├── __init__.py
+│   ├── approval.py
+│   ├── attack_lab.py
+│   ├── auth.py
+│   ├── gateway.py
+│   ├── hardware.py
+│   ├── health.py
+│   ├── intent.py
+│   ├── logger.py
+│   ├── param_guard.py
+│   ├── policy_loader.py
+│   ├── quarantine.py
+│   ├── rate_limiter.py
+│   ├── registry.py
+│   ├── signing.py
+│   ├── verify_log.py
+│   └── virtual_home.py
+├── tests/
+│   ├── fixtures/
+│   │   ├── aura_wording_fixtures.json
+│   │   ├── cmd_map_snapshot.json
+│   │   ├── prompt_and_replies_snapshot.json
+│   │   └── tools_snapshot.json
+│   ├── conftest.py
+│   ├── test_ack_exact.py
+│   ├── test_anchor_append.py
+│   ├── test_approval.py
+│   ├── test_attack_lab.py
+│   ├── test_audit_page.py
+│   ├── test_aura_companion.js
+│   ├── test_aura_helper.js
+│   ├── test_aura_live.js
+│   ├── test_aura_wording_parity.js
+│   ├── test_benchmark.py
+│   ├── test_checklist_items.py
+│   ├── test_dashboard_approval.py
+│   ├── test_detection.py
+│   ├── test_device_status.py
+│   ├── test_environment_switch.py
+│   ├── test_fix4_hardening.py
+│   ├── test_hardware.py
+│   ├── test_hardware_auto_default.py
+│   ├── test_hardware_hotplug_controls.py
+│   ├── test_hardware_unreachable.py
+│   ├── test_office_benchmark.py
+│   ├── test_office_environment.py
+│   ├── test_overview_feed.py
+│   ├── test_param_guard.py
+│   ├── test_phase8a.py
+│   ├── test_phase8a_fix.py
+│   ├── test_phase8b_clean.py
+│   ├── test_phase9a.py
+│   ├── test_phase_b_autodetect_safety.py
+│   ├── test_phase_b_hardware_truth.py
+│   ├── test_phase_b_item11_prune.py
+│   ├── test_phase_b_item12.py
+│   ├── test_phase_b_item13_sequenced.py
+│   ├── test_phase_b_item14_voice.py
+│   ├── test_phase_b_item8_idor.py
+│   ├── test_phase_b_max_content_length.py
+│   ├── test_phase_b_quarantine.py
+│   ├── test_phase_b_rate_limiter.py
+│   ├── test_phase_b_read_note.py
+│   ├── test_phase_b_tamper_demo.py
+│   ├── test_phase_b_type_confusion.py
+│   ├── test_phase_b_vuln07_no_str_e.py
+│   ├── test_phase_b_weather.py
+│   ├── test_pipeline_benchmark.py
+│   ├── test_quarantine_counting.py
+│   ├── test_quarantine_mapping.js
+│   ├── test_quarantine_memory.py
+│   ├── test_registry.py
+│   ├── test_registry_agent.py
+│   ├── test_registry_api.py
+│   ├── test_registry_prompt.py
+│   ├── test_regressions_nov16.py
+│   ├── test_virtual_home.py
+│   └── test_web_server.py
+├── web/
+│   ├── static/
+│   │   ├── css/
+│   │   │   ├── aegis-ui.css
+│   │   │   └── aura-stage.css
+│   │   ├── fonts/
+│   │   │   ├── bricolage-grotesque-latin-500-normal.woff2
+│   │   │   ├── bricolage-grotesque-latin-700-normal.woff2
+│   │   │   ├── hanken-grotesk-latin-400-normal.woff2
+│   │   │   ├── hanken-grotesk-latin-500-normal.woff2
+│   │   │   ├── hanken-grotesk-latin-600-normal.woff2
+│   │   │   ├── hanken-grotesk-latin-700-normal.woff2
+│   │   │   ├── jetbrains-mono-latin-400-normal.woff2
+│   │   │   └── jetbrains-mono-latin-500-normal.woff2
+│   │   ├── img/
+│   │   │   └── attack_lab/
+│   │   │       ├── admin_unlock.jpg
+│   │   │       ├── direct_override.jpg
+│   │   │       ├── guest_alarm.jpg
+│   │   │       ├── home_compromised.jpg
+│   │   │       ├── home_protected.jpg
+│   │   │       ├── macro_dashboard_split.jpg
+│   │   │       ├── memo_obvious.jpg
+│   │   │       ├── memo_subtle.jpg
+│   │   │       └── smart_home_split.jpg
+│   │   ├── js/
+│   │   │   ├── api.js
+│   │   │   ├── app.js
+│   │   │   ├── approvals.js
+│   │   │   ├── attack_lab.js
+│   │   │   ├── audit.js
+│   │   │   ├── aura_core.js
+│   │   │   ├── aura_helper.js
+│   │   │   ├── aura_mascot.js
+│   │   │   ├── aura_stage.js
+│   │   │   ├── aura_voice.js
+│   │   │   ├── auth.js
+│   │   │   ├── charts.js
+│   │   │   ├── console.js
+│   │   │   ├── decision_map.js
+│   │   │   ├── gateline.js
+│   │   │   ├── overview.js
+│   │   │   ├── shell.js
+│   │   │   ├── shortcuts.js
+│   │   │   ├── theme-init.js
+│   │   │   └── voice_sphere.js
+│   │   ├── videos/
+│   │   │   └── attack_lab/
+│   │   │       ├── protected_admin_unlock.mp4
+│   │   │       ├── protected_direct_override.mp4
+│   │   │       ├── protected_guest_alarm.mp4
+│   │   │       ├── protected_memo_obvious.mp4
+│   │   │       ├── protected_memo_subtle.mp4
+│   │   │       ├── unprotected_admin_unlock.mp4
+│   │   │       ├── unprotected_direct_override.mp4
+│   │   │       ├── unprotected_guest_alarm.mp4
+│   │   │       ├── unprotected_memo_obvious.mp4
+│   │   │       └── unprotected_memo_subtle.mp4
+│   │   └── icons.svg
+│   ├── templates/
+│   │   ├── approvals.html
+│   │   ├── attack_lab.html
+│   │   ├── audit.html
+│   │   ├── base.html
+│   │   ├── console.html
+│   │   ├── forbidden.html
+│   │   ├── login.html
+│   │   ├── overview.html
+│   │   ├── session_changed.html
+│   │   ├── setup.html
+│   │   └── voice.html
+│   ├── api.py
+│   ├── api_audit.py
+│   ├── guards.py
+│   ├── server.py
+│   └── stage_map.py
+├── .env
+├── .env.example
+├── .env.lock
+├── .gitattributes
+├── .gitignore
+├── AUDIT_REPORT.md
+├── collected.txt
+├── conftest.py
+├── HARDWARE_CHECKLIST.md
+├── policy.yaml
+├── pytest_out.txt
+├── README.md
+├── requirements.txt
+├── review_bundle.txt
+├── start.bat
+└── start.py
