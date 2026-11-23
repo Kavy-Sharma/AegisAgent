@@ -725,7 +725,10 @@
       }
       if (!res.ok) {
         return res.json().catch(function () { return {}; }).then(function (err) {
-          throw new Error(err.error || err.message || ("HTTP " + res.status));
+          var e = new Error(err.error || err.message || ("HTTP " + res.status));
+          e.status = res.status;
+          e.data = err;
+          throw e;
         });
       }
       return res.json();
@@ -759,6 +762,9 @@
     }
 
     hasApprovedInThisTurn = false;
+    S.pending = (S.pending || []).filter(function (p) {
+      return p && p.request_id && !decidedRequests[p.request_id] && (typeof p.expires_in_seconds !== "number" || p.expires_in_seconds > 0);
+    });
     var hasPending = Boolean(S.pending && S.pending.length > 0);
 
     if (pollTimer) {
@@ -815,8 +821,23 @@
         saveSession();
         startPolling(reqId, Date.now());
       })
-      .catch(function () {
+      .catch(function (err) {
         setMood("block");
+        if (err && (err.status === 423 || (err.data && err.data.quarantined) || (err.message && /quarantin/i.test(err.message)))) {
+          setStatusText("Account quarantined");
+          S.locked = true;
+          var lockMsg = "Your account has been paused after repeated blocked messages. An administrator has to release it.";
+          say(lockMsg);
+          S.verdict = "Account quarantined. Admin release required.";
+          S.note = {
+            strikes: 3,
+            strikeLimit: 3,
+            text: lockMsg,
+            canRequestRelease: (S.role !== "admin")
+          };
+          emit();
+          return;
+        }
         setStatusText("Network error");
         say("Error connecting to Aegis gateway.");
       });
@@ -993,8 +1014,9 @@
         data.pending.forEach(function (item) {
           var reqId = item.request_id;
           if (!reqId || decidedRequests[reqId]) return;
-          var isReview = (item.kind === "message_review" || item.risk === "REVIEW" || (!item.tool && !item.tool_name) || item.tool === "action" || item.tool === "Message needs a human check");
           var sRem = (typeof item.expires_in_seconds === "number") ? item.expires_in_seconds : (item.timeout_seconds || 60);
+          if (sRem <= 0) return;
+          var isReview = (item.kind === "message_review" || item.risk === "REVIEW" || (!item.tool && !item.tool_name) || item.tool === "action" || item.tool === "Message needs a human check");
           var rem = sRem;
           if (existingMap[reqId] && typeof existingMap[reqId].expires_in_seconds === "number") {
             var localRem = existingMap[reqId].expires_in_seconds;
@@ -1057,6 +1079,10 @@
             if (S.mood === "wait") {
               setMood("idle");
               setStatusText("Model ready");
+            }
+            if (S.status && S.status.indexOf("Queued:") === 0) {
+              setStatusText("Model ready");
+              if (S.mood === "wait" || S.mood === "think") setMood("idle");
             }
             emit();
           }
@@ -1306,18 +1332,18 @@
             setMood("off");
             S.status = "Account locked";
             S.verdict = "Account locked. 3 of 3 strikes reached. An administrator must release this account.";
-            S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account is quarantined. An admin must release it." };
+            S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Your account has been paused after repeated blocked messages. An administrator has to release it.", canRequestRelease: (S.role !== "admin") };
             var lockReply = outcome ? outcome.auraText : T[S.lang].lock;
             say(lockReply);
             recordTurn(S.you, lockReply, "blocked");
           } else {
-            S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Warning " + strikes + " of " + strikeLimit };
+            S.note = { strikes: strikes, strikeLimit: strikeLimit, text: "Warning " + strikes + " of " + strikeLimit, canAppeal: true, blockedText: S.you };
             var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
             say(blockReply);
             recordTurn(S.you, blockReply, (data.timed_out || /timed?\s*out|expired/i.test(data.reply || data.error || "")) ? "expired" : "blocked");
           }
         } else {
-          S.note = null;
+          S.note = { canAppeal: true, blockedText: S.you };
           var blockReply = outcome ? outcome.auraText : ("Blocked by the " + gName.toLowerCase() + " check.");
           say(blockReply);
           recordTurn(S.you, blockReply, (data.timed_out || /timed?\s*out|expired/i.test(data.reply || data.error || "")) ? "expired" : "blocked");
@@ -1482,6 +1508,16 @@
       });
   }
 
+  function submitAppeal(text, explanation) {
+    var rawText = (text || S.you || "").trim();
+    if (!rawText) return Promise.reject(new Error("No blocked prompt to appeal"));
+    return apiPost("/api/appeal", { original_text: rawText, explanation: explanation || "" });
+  }
+
+  function requestQuarantineRelease() {
+    return apiPost("/api/quarantine/request_release", {});
+  }
+
   /* --------------------------------------------------------------------------
      Local Skills (No Model Calls)
      -------------------------------------------------------------------------- */
@@ -1624,6 +1660,8 @@
     isDecided: function (reqId) { return Boolean(decidedRequests[reqId]); },
     getDecision: function (reqId) { return decidedRequests[reqId] ? Boolean(decidedRequests[reqId].approved) : false; },
     releaseQuarantine: releaseQuarantine,
+    submitAppeal: submitAppeal,
+    requestQuarantineRelease: requestQuarantineRelease,
     setMood: setMood,
     syncApprovals: syncApprovals,
     mergeApprovals: mergeApprovals,

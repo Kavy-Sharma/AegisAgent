@@ -292,18 +292,20 @@
   }
 
   function initHealthPolling() {
-    function renderQuarantineBanner(quarantined) {
+    function renderQuarantineBanner(quarantined, health) {
       var slot = document.getElementById("quarantine-banner-slot");
+      if (!slot) return;
       var isRealAdmin = document.body && document.body.dataset && document.body.dataset.realRole === "admin";
-      if (!slot || !isRealAdmin) return;
+      var qUsers = (health && Array.isArray(health.quarantined_users)) ? health.quarantined_users : [];
+      var anyQuarantined = quarantined || qUsers.length > 0;
 
-      if (!quarantined) {
+      if (!anyQuarantined) {
         slot.replaceChildren();
         slot.classList.add("is-hidden");
         return;
       }
 
-      if (slot.querySelector("#release-quarantine-btn")) {
+      if (slot.querySelector("#release-quarantine-btn") || slot.querySelector("#guest-request-release-btn")) {
         slot.classList.remove("is-hidden");
         return;
       }
@@ -313,45 +315,76 @@
 
       var msg = document.createElement("span");
       msg.className = "quarantine-banner-text";
-      msg.textContent = "Account quarantined after 3 blocked injection attempts.";
 
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.id = "release-quarantine-btn";
-      btn.className = "btn danger btn-sm";
-      btn.textContent = "Release quarantine";
 
-      btn.addEventListener("click", function () {
-        if (typeof api === "undefined" || !api.releaseQuarantine) return;
-        btn.disabled = true;
-        btn.textContent = "Releasing...";
-        api.releaseQuarantine()
-          .then(function () {
-            if (typeof api.newSession === "function") {
-              return api.newSession().catch(function () {});
-            }
-          })
-          .then(function () {
-            slot.replaceChildren();
-            slot.classList.add("is-hidden");
-            if (window.app && window.app.showToast) {
-              window.app.showToast("Quarantine released", "Account lock cleared.", "ok", 4500);
-            }
-            updateHealth();
-            if (document.getElementById("chat-thread")) {
-              window.location.reload();
-            }
-          })
-          .catch(function (err) {
-            btn.disabled = false;
-            btn.textContent = "Release quarantine";
-            var errMsg = (err && err.message) || "Failed to release quarantine.";
-            msg.textContent = errMsg;
-            if (window.app && window.app.showToast) {
-              window.app.showToast("Release failed", errMsg, "danger", 4500);
-            }
-          });
-      });
+      if (isRealAdmin) {
+        var targetUser = qUsers.length ? qUsers[0] : "guest";
+        msg.textContent = "Account quarantined: " + (qUsers.length ? qUsers.join(", ") : "user") + " (repeated injection attempts).";
+        btn.id = "release-quarantine-btn";
+        btn.className = "btn danger btn-sm";
+        btn.textContent = "Release quarantine";
+
+        btn.addEventListener("click", function () {
+          if (typeof api === "undefined" || !api.releaseQuarantine) return;
+          btn.disabled = true;
+          btn.textContent = "Releasing...";
+          api.releaseQuarantine(targetUser)
+            .then(function () {
+              if (typeof api.newSession === "function") {
+                return api.newSession().catch(function () {});
+              }
+            })
+            .then(function () {
+              slot.replaceChildren();
+              slot.classList.add("is-hidden");
+              if (window.app && window.app.showToast) {
+                window.app.showToast("Quarantine released", "Account lock cleared.", "ok", 4500);
+              }
+              updateHealth();
+              if (document.getElementById("chat-thread")) {
+                window.location.reload();
+              }
+            })
+            .catch(function (err) {
+              btn.disabled = false;
+              btn.textContent = "Release quarantine";
+              var errMsg = (err && err.message) || "Failed to release quarantine.";
+              msg.textContent = errMsg;
+              if (window.app && window.app.showToast) {
+                window.app.showToast("Release failed", errMsg, "danger", 4500);
+              }
+            });
+        });
+      } else {
+        msg.textContent = "Your account has been paused after repeated blocked messages. An administrator has to release it.";
+        btn.id = "guest-request-release-btn";
+        btn.className = "btn secondary btn-sm";
+        btn.textContent = "Request release";
+
+        btn.addEventListener("click", function () {
+          if (typeof api === "undefined" || !api.requestRelease) return;
+          btn.disabled = true;
+          btn.textContent = "Requesting...";
+          api.requestRelease()
+            .then(function () {
+              btn.textContent = "Release requested";
+              if (window.app && window.app.showToast) {
+                window.app.showToast("Release Requested", "An administrator has been notified to unlock your account.", "ok", 4500);
+              }
+            })
+            .catch(function (err) {
+              btn.disabled = false;
+              btn.textContent = "Request release";
+              var errMsg = (err && err.message) || "Failed to request release.";
+              msg.textContent = errMsg;
+              if (window.app && window.app.showToast) {
+                window.app.showToast("Request Failed", errMsg, "danger", 4500);
+              }
+            });
+        });
+      }
 
       box.appendChild(msg);
       box.appendChild(btn);
@@ -425,7 +458,7 @@
             consoleHwEl.textContent = chipText;
           }
 
-          renderQuarantineBanner(Boolean(health.quarantined));
+          renderQuarantineBanner(Boolean(health.quarantined), health);
           window.__aegisLastHealth = health;
 
           try {

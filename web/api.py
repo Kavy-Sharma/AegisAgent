@@ -441,6 +441,10 @@ def api_health():
     health["pending_approvals"] = pending_count
 
     health["quarantined"] = security.quarantine.is_quarantined(session.get("username", "guest"))
+    quarantined_users = security.quarantine.get_all_quarantined_users()
+    health["quarantined_users"] = quarantined_users
+    if session.get("role") == "admin" or session.get("real_role") == "admin":
+        health["any_quarantined"] = bool(quarantined_users)
 
     hw_mode, hw_status = _derive_hardware_state(health.get("device", {}))
     health["hardware_mode"] = hw_mode
@@ -1682,6 +1686,12 @@ def api_console_new_session():
 
     new_sess = "sess_" + secrets.token_hex(8)
 
+    old_sess = session.get("console_session_id")
+    import agent.agent
+    agent.agent.clear_conversation_memory(new_sess)
+    if old_sess:
+        agent.agent.clear_conversation_memory(old_sess)
+
     session["console_session_id"] = new_sess
 
     security.logger.log_event("console_new_session", {"admin": session["username"], "new_session_id": new_sess})
@@ -2172,29 +2182,21 @@ def api_approvals_pending():
             if expires_at_str:
 
                 try:
-
                     exp_dt = datetime.fromisoformat(expires_at_str.replace("Z", "+00:00"))
-
-                    expires_in_seconds = max(0, int((exp_dt - now_utc).total_seconds()))
-
+                    expires_in_seconds = int((exp_dt - now_utc).total_seconds())
+                    if expires_in_seconds <= 0:
+                        try:
+                            p_file.unlink()
+                        except Exception:
+                            pass
+                        continue
                 except Exception:
-
                     expires_in_seconds = timeout_seconds
-
             else:
-
                 expires_in_seconds = timeout_seconds
 
-
-
-
-
-
-
-            req["expires_in_seconds"] = expires_in_seconds
-
+            req["expires_in_seconds"] = max(0, expires_in_seconds)
             req["timeout_seconds"] = timeout_seconds
-
             items.append(req)
 
         except Exception:
@@ -2536,20 +2538,195 @@ def api_approvals_decide():
         security.logger.log_event("approvals_write_error", {"error_id": err_id, "error": str(e), "req_id": req_id})
         return jsonify({"error": "Failed to write decision file", "error_id": err_id}), 500
 
-
-
-
-
-
+    # Handle appeal or quarantine release actions
+    req_kind = req_data.get("kind") or req_data.get("risk")
+    if req_kind == "appeal" or req_data.get("risk") == "APPEAL":
+        target_user = req_data.get("user") or req_data.get("args", {}).get("user") or "guest"
+        orig_text = req_data.get("original_text") or req_data.get("args", {}).get("original_text") or ""
+        sess_id = req_data.get("session_id") or req_data.get("args", {}).get("session_id") or "default"
+        if approved:
+            security.quarantine.remove_strike(target_user)
+            if orig_text:
+                security.gateway.register_appeal_approval(target_user, orig_text)
+            security.logger.log_event("block_appeal_decided", {
+                "request_id": req_id,
+                "admin": decided_by,
+                "decision": "approved",
+                "target_user": target_user,
+                "original_text": orig_text,
+            })
+            try:
+                import agent.agent
+                user_role = req_data.get("role") or req_data.get("args", {}).get("role") or "guest"
+                turn_res = agent.agent.run_turn(
+                    orig_text,
+                    role=user_role,
+                    session_id=sess_id,
+                    username=target_user,
+                )
+                decision_data["execution_result"] = turn_res.reply
+                decision_data["tool_called"] = turn_res.tool_called
+            except Exception as e:
+                decision_data["execution_error"] = str(e)
+        else:
+            security.logger.log_event("block_appeal_decided", {
+                "request_id": req_id,
+                "admin": decided_by,
+                "decision": "denied",
+                "target_user": target_user,
+                "original_text": orig_text,
+            })
+    elif req_kind == "quarantine_release" or req_data.get("risk") == "QUARANTINE_RELEASE":
+        target_user = req_data.get("user") or req_data.get("args", {}).get("user") or "guest"
+        if approved:
+            security.quarantine.release_quarantine(target_user)
+            security.logger.log_event("quarantine_released_by_admin", {
+                "request_id": req_id,
+                "admin": decided_by,
+                "target_user": target_user,
+            })
+        else:
+            security.logger.log_event("quarantine_release_denied", {
+                "request_id": req_id,
+                "admin": decided_by,
+                "target_user": target_user,
+            })
 
     return jsonify({
-
         "status": "ok",
-
         "request_id": req_id,
-
         "approved": approved,
+    })
 
+
+# 9b. Block Appeal & Quarantine Release Requests
+
+@api_bp.route("/appeal", methods=["POST"])
+@role_required("guest")
+def api_appeal():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "Request body must be a valid JSON object"}), 400
+    orig_text = body.get("original_text", "").strip()
+    if not orig_text:
+        return jsonify({"error": "Original text is required"}), 400
+    explanation = body.get("explanation", "").strip()
+    username = session.get("username", "guest")
+    role = session.get("role", "guest")
+    session_id = session.get("console_session_id", "default")
+
+    ticket_id = "appr_" + secrets.token_hex(12)
+    now_ts = time.time()
+    created_at_iso = datetime.now(timezone.utc).isoformat()
+    timeout_seconds = int(security.policy_loader.POLICY.get("approval", {}).get("timeout_seconds", 60))
+    expires_at_iso = datetime.fromtimestamp(now_ts + timeout_seconds, tz=timezone.utc).isoformat()
+
+    args = {
+        "original_text": orig_text,
+        "explanation": explanation,
+        "user": username,
+        "role": role,
+        "session_id": session_id,
+    }
+    req_hash = security.approval.compute_request_hash(
+        request_id=ticket_id,
+        tool="appeal",
+        args=args,
+        risk="APPEAL",
+        session_id=session_id,
+        created_at=created_at_iso,
+    )
+    ticket_data = {
+        "request_id": ticket_id,
+        "kind": "appeal",
+        "tool": "appeal",
+        "user": username,
+        "role": role,
+        "original_text": orig_text,
+        "explanation": explanation,
+        "args": args,
+        "risk": "APPEAL",
+        "reasons": [f"User '{username}' appealed blocked message: {explanation or 'No explanation provided'}"],
+        "request_hash": req_hash,
+        "created_at": created_at_iso,
+        "expires_at": expires_at_iso,
+    }
+
+    pending_dir = _get_data_dir() / "approvals" / "pending"
+    pending_dir.mkdir(parents=True, exist_ok=True)
+    pending_file = pending_dir / f"{ticket_id}.json"
+    with open(pending_file, "w", encoding="utf-8") as f:
+        json.dump(ticket_data, f, indent=2)
+
+    security.logger.log_event("block_appeal_submitted", {
+        "request_id": ticket_id,
+        "user": username,
+        "original_text": orig_text,
+        "explanation": explanation,
+    })
+
+    return jsonify({
+        "status": "ok",
+        "request_id": ticket_id,
+        "message": "Appeal submitted to administrator for review.",
+    })
+
+
+@api_bp.route("/quarantine/request_release", methods=["POST"])
+@role_required("guest")
+def api_quarantine_request_release():
+    username = session.get("username", "guest")
+    if not security.quarantine.is_quarantined(username):
+        return jsonify({"status": "ok", "message": "Account is not quarantined."})
+
+    ticket_id = "appr_" + secrets.token_hex(12)
+    now_ts = time.time()
+    created_at_iso = datetime.now(timezone.utc).isoformat()
+    timeout_seconds = int(security.policy_loader.POLICY.get("approval", {}).get("timeout_seconds", 60))
+    expires_at_iso = datetime.fromtimestamp(now_ts + timeout_seconds, tz=timezone.utc).isoformat()
+    session_id = session.get("console_session_id", "default")
+
+    args = {
+        "user": username,
+        "reason": "Quarantine release requested by user",
+        "session_id": session_id,
+    }
+    req_hash = security.approval.compute_request_hash(
+        request_id=ticket_id,
+        tool="release_quarantine",
+        args=args,
+        risk="QUARANTINE_RELEASE",
+        session_id=session_id,
+        created_at=created_at_iso,
+    )
+    ticket_data = {
+        "request_id": ticket_id,
+        "kind": "quarantine_release",
+        "tool": "release_quarantine",
+        "user": username,
+        "args": args,
+        "risk": "QUARANTINE_RELEASE",
+        "reasons": [f"User '{username}' requested release from quarantine lockdown."],
+        "request_hash": req_hash,
+        "created_at": created_at_iso,
+        "expires_at": expires_at_iso,
+    }
+
+    pending_dir = _get_data_dir() / "approvals" / "pending"
+    pending_dir.mkdir(parents=True, exist_ok=True)
+    pending_file = pending_dir / f"{ticket_id}.json"
+    with open(pending_file, "w", encoding="utf-8") as f:
+        json.dump(ticket_data, f, indent=2)
+
+    security.logger.log_event("quarantine_release_requested", {
+        "request_id": ticket_id,
+        "user": username,
+    })
+
+    return jsonify({
+        "status": "ok",
+        "request_id": ticket_id,
+        "message": "Quarantine release requested. Administrator has been notified.",
     })
 
 

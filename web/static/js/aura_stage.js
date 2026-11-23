@@ -611,12 +611,65 @@
     }
 
     if (dom.note) {
-      if (locked) {
-        dom.note.textContent = "Locked. An admin must release it.";
+      if (locked || (note && note.canRequestRelease)) {
+        dom.note.textContent = "Your account is quarantined. An admin must release it.";
       } else if (note && note.text) {
         dom.note.textContent = note.text;
       } else {
         dom.note.textContent = "";
+      }
+    }
+
+    if (dom.footnote) {
+      if (locked || (note && note.canRequestRelease)) {
+        var isRealAdmin = document.body && document.body.dataset && document.body.dataset.realRole === "admin";
+        if (!isRealAdmin) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn secondary btn-sm";
+          btn.textContent = "Request release";
+          btn.addEventListener("click", function () {
+            btn.disabled = true;
+            btn.textContent = "Requesting release...";
+            if (typeof AuraCore !== "undefined" && AuraCore.requestQuarantineRelease) {
+              AuraCore.requestQuarantineRelease()
+                .then(function () {
+                  btn.textContent = "Release requested";
+                })
+                .catch(function () {
+                  btn.disabled = false;
+                  btn.textContent = "Request release";
+                });
+            }
+          });
+          dom.footnote.replaceChildren(btn);
+        } else {
+          dom.footnote.textContent = "Quarantine active. Use Admin Release to clear.";
+        }
+      } else if (note && note.canAppeal && note.blockedText) {
+        var btnAppeal = document.createElement("button");
+        btnAppeal.type = "button";
+        btnAppeal.className = "btn secondary btn-sm";
+        btnAppeal.textContent = "This was a mistake, ask an admin to review";
+        btnAppeal.addEventListener("click", function () {
+          var reason = window.prompt("Explain why this was not an attack (optional):", "");
+          if (reason === null) return;
+          btnAppeal.disabled = true;
+          btnAppeal.textContent = "Submitting appeal...";
+          if (typeof AuraCore !== "undefined" && AuraCore.submitAppeal) {
+            AuraCore.submitAppeal(note.blockedText, reason)
+              .then(function () {
+                btnAppeal.textContent = "Appeal submitted to admin";
+              })
+              .catch(function () {
+                btnAppeal.disabled = false;
+                btnAppeal.textContent = "This was a mistake, ask an admin to review";
+              });
+          }
+        });
+        dom.footnote.replaceChildren(btnAppeal);
+      } else {
+        dom.footnote.textContent = "Speech recognition and speech output use your browser vendor. The model and the gates run locally.";
       }
     }
   }

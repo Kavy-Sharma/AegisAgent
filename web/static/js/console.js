@@ -262,6 +262,60 @@
     scrollThreadToBottom();
   }
 
+  function showAppealButton(host, blockedText) {
+    if (!host || !blockedText) return;
+    var btn = h("button", { class: "btn secondary btn-sm", type: "button", text: "This was a mistake, ask an admin to review" });
+    btn.addEventListener("click", function () {
+      var reason = window.prompt("Explain why this was not an attack (optional):", "");
+      if (reason === null) return;
+      btn.disabled = true;
+      btn.textContent = "Submitting appeal...";
+      api.appeal(blockedText, reason)
+        .then(function () {
+          btn.textContent = "Appeal submitted to admin";
+          if (window.app && window.app.showToast) {
+            window.app.showToast("Appeal Submitted", "An administrator has been notified to review this block.", "ok", 4500);
+          }
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = "This was a mistake, ask an admin to review";
+          if (window.app && window.app.showToast) {
+            window.app.showToast("Appeal Failed", (err && err.message) || "Could not submit appeal.", "danger", 4500);
+          }
+        });
+    });
+    host.append(h("div", { class: "btnrow" }, btn));
+    scrollThreadToBottom();
+  }
+
+  function showQuarantineReleaseButton(host) {
+    if (!host) return;
+    var isRealAdmin = document.body && document.body.dataset && document.body.dataset.realRole === "admin";
+    if (isRealAdmin) return;
+    var btn = h("button", { class: "btn secondary btn-sm", type: "button", text: "Request release" });
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      btn.textContent = "Requesting release...";
+      api.requestRelease()
+        .then(function () {
+          btn.textContent = "Release requested";
+          if (window.app && window.app.showToast) {
+            window.app.showToast("Release Requested", "An administrator has been notified to unlock your account.", "ok", 4500);
+          }
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = "Request release";
+          if (window.app && window.app.showToast) {
+            window.app.showToast("Request Failed", (err && err.message) || "Could not request release.", "danger", 4500);
+          }
+        });
+    });
+    host.append(h("div", { class: "btnrow" }, btn));
+    scrollThreadToBottom();
+  }
+
   function _stageCaption(labels, gateIdx, stageName, elapsedSecs) {
     if (stageName === "llm" || gateIdx === 2) {
       return [{ text: "Model is thinking... (" + elapsedSecs + "s)" }];
@@ -725,6 +779,12 @@
             scrollThreadToBottom();
             if (isNotDone || dec === "ERROR") {
               showRetryButton(host, text);
+            } else if (dec === "BLOCK") {
+              if (/quarantin/i.test(say) || /quarantin/i.test(rawErr)) {
+                showQuarantineReleaseButton(host);
+              } else {
+                showAppealButton(host, text);
+              }
             }
           }
         } catch (pollErr) {
@@ -753,7 +813,11 @@
       console.warn("Console send error:", err);
       if (askInput) askInput.value = text;
       stopTimers();
-      var errMsg = (err && err.data && err.data.error) || "Something went wrong. Try again.";
+      var errMsg = (err && err.data && err.data.error) || (err && err.message) || "Something went wrong. Try again.";
+      if (err && (err.status === 423 || (err.data && err.data.quarantined) || /quarantin/i.test(errMsg))) {
+        errMsg = "Your account has been paused after repeated blocked messages. An administrator has to release it.";
+        setAccountLocked(true);
+      }
       rail.settle({
         kind: "stop",
         stop: 0,
@@ -761,7 +825,11 @@
         why: errMsg
       });
       scrollThreadToBottom();
-      showRetryButton(host, text);
+      if (/quarantin/i.test(errMsg)) {
+        showQuarantineReleaseButton(host);
+      } else {
+        showRetryButton(host, text);
+      }
       setTurnRunning(false);
     }
   }

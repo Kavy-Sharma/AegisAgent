@@ -113,6 +113,29 @@ def reset_all_quarantines() -> None:
         _save_quarantine_data({}, set())
 
 
+def remove_strike(username: str) -> int:
+    """Decrements the injection attempt counter for a user by 1 (minimum 0).
+    If the count drops below 3, releases quarantine."""
+    key = _normalize_key(username)
+    if not key:
+        return 0
+    with _LOCK:
+        counts, quarantined = _load_quarantine_data()
+        count = max(0, counts.get(key, 0) - 1)
+        counts[key] = count
+        if count < 3:
+            quarantined.discard(key)
+        _save_quarantine_data(counts, quarantined)
+        return count
+
+
+def get_all_quarantined_users() -> list[str]:
+    """Returns a list of all currently quarantined usernames."""
+    with _LOCK:
+        _, quarantined = _load_quarantine_data()
+        return sorted(list(quarantined))
+
+
 def get_quarantine_info(username: str) -> dict[str, Any]:
     """Returns current quarantine status and injection count for a user."""
     key = _normalize_key(username)

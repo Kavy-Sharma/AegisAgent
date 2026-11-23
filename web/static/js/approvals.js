@@ -53,9 +53,21 @@
       if (!reqId) return;
       currentIds[reqId] = true;
 
+      var isAppeal = (p.kind === "appeal" || p.risk === "APPEAL");
+      var isRelease = (p.kind === "quarantine_release" || p.risk === "QUARANTINE_RELEASE");
       var isReview = (p.kind === "message_review" || p.risk === "REVIEW" || (!p.tool && !p.tool_name) || p.tool === "action" || p.tool === "Message needs a human check");
-      var titleText = isReview ? "Message needs a human check" : String(p.tool || "action").replace(/_/g, " ");
-      var plainDesc = isReview ? "This message looked suspicious. Approve to let it continue, or deny to stop it." : (p.plain_summary || ("Operation '" + String(p.tool || "action").replace(/_/g, " ") + "' held for supervisor confirmation."));
+
+      var titleText = isAppeal
+        ? ("Blocked prompt appeal from " + (p.user || "guest"))
+        : (isRelease
+          ? ("Quarantine release request: " + (p.user || "guest"))
+          : (isReview ? "Message needs a human check" : String(p.tool || "action").replace(/_/g, " ")));
+
+      var plainDesc = isAppeal
+        ? "User appealed a blocked message. Approving removes 1 strike and lets the original message proceed."
+        : (isRelease
+          ? "User requested release from quarantine lockdown. Approving releases quarantine."
+          : (isReview ? "This message looked suspicious. Approve to let it continue, or deny to stop it." : (p.plain_summary || ("Operation '" + String(p.tool || "action").replace(/_/g, " ") + "' held for supervisor confirmation."))));
 
       var total = p.timeout_seconds || 60;
       var serverRemaining = Math.max(0, Math.round(p.expires_in_seconds != null ? p.expires_in_seconds : total));
@@ -94,16 +106,29 @@
         text: "Waiting for a human OK. Expires in " + serverRemaining + " s."
       });
 
-      var rawArgs = (p.args && typeof p.args === "object" && !Array.isArray(p.args)) ? p.args : {};
-      var argKeys = Object.keys(rawArgs).slice(0, 6);
-      var argLines = argKeys.length
-        ? argKeys.map(function (k) {
-            var v = rawArgs[k];
-            var vStr = (v !== null && typeof v === "object") ? JSON.stringify(v) : String(v == null ? "" : v);
-            if (vStr.length > 60) vStr = vStr.slice(0, 60);
-            return h("div", { class: "mono", text: k + ": " + vStr });
-          })
-        : [h("div", { class: "mono", text: "No parameters" })];
+      var argLines;
+      if (isAppeal) {
+        argLines = [
+          h("div", { class: "mono", text: "Original text: " + (p.original_text || (p.args && p.args.original_text) || "") }),
+          h("div", { class: "mono", text: "Explanation: " + (p.explanation || (p.args && p.args.explanation) || "(none)") })
+        ];
+      } else if (isRelease) {
+        argLines = [
+          h("div", { class: "mono", text: "User: " + (p.user || (p.args && p.args.user) || "guest") }),
+          h("div", { class: "mono", text: "Reason: " + (p.reasons ? p.reasons.join("; ") : "Quarantine release requested") })
+        ];
+      } else {
+        var rawArgs = (p.args && typeof p.args === "object" && !Array.isArray(p.args)) ? p.args : {};
+        var argKeys = Object.keys(rawArgs).slice(0, 6);
+        argLines = argKeys.length
+          ? argKeys.map(function (k) {
+              var v = rawArgs[k];
+              var vStr = (v !== null && typeof v === "object") ? JSON.stringify(v) : String(v == null ? "" : v);
+              if (vStr.length > 60) vStr = vStr.slice(0, 60);
+              return h("div", { class: "mono", text: k + ": " + vStr });
+            })
+          : [h("div", { class: "mono", text: "No parameters" })];
+      }
       var argsBox = h("div", null, argLines);
 
       card = h("div", { class: "approve", id: "approve-card-" + reqId },

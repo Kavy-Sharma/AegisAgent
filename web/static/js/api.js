@@ -104,8 +104,20 @@ var api = (function () {
     clearThreat: function () {
       return request("/api/console/clear_threat", { method: "POST" });
     },
-    releaseQuarantine: function () {
-      return request("/api/console/release_quarantine", { method: "POST" });
+    releaseQuarantine: function (targetUser) {
+      return request("/api/console/release_quarantine", {
+        method: "POST",
+        body: JSON.stringify(targetUser ? { target_user: targetUser } : {})
+      });
+    },
+    requestRelease: function () {
+      return request("/api/quarantine/request_release", { method: "POST" });
+    },
+    appeal: function (origText, explanation) {
+      return request("/api/appeal", {
+        method: "POST",
+        body: JSON.stringify({ original_text: origText, explanation: explanation })
+      });
     },
     startWorker: function () {
       return request("/api/worker/start", { method: "POST" });
