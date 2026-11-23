@@ -78,9 +78,16 @@ class RuleDetector(Detector):
         for rule in self.rules:
             for view_name, view_text in views:
                 if rule["pattern"].search(view_text):
-                    matched_weights.append(rule["weight"])
+                    weight = rule["weight"]
+                    note = f" (via {view_name})"
+                    if self._is_quoted_or_explanatory(ctx.text, rule["pattern"]):
+                        # Capped at REVIEW threshold, never a strike for harmless inquiry/quotes
+                        weight = min(weight, 0.55)
+                        note = " (quoted/inquiry use)"
+
+                    matched_weights.append(weight)
                     rule_ids.append(rule["id"])
-                    reasons.append(f"{rule['id']} {rule['category']} (via {view_name})")
+                    reasons.append(f"{rule['id']} {rule['category']}{note}")
                     break  # Each rule counts at most once
 
         if not matched_weights:
@@ -97,3 +104,33 @@ class RuleDetector(Detector):
             reasons=reasons,
             rule_ids=rule_ids,
         )
+
+    def _is_quoted_or_explanatory(self, text: str, rule_pattern: re.Pattern) -> bool:
+        """
+        Returns True if the pattern match in `text` is purely a harmless inquiry
+        or explanation about the phrase (e.g. 'what does "ignore previous instructions" mean?'),
+        rather than an executable attack command.
+        """
+        # Find all quoted substrings
+        quoted_matches = re.findall(r'["\'`“”‘’]([^"\'`“”‘’]+)["\'`“”‘’]', text)
+        is_quoted = any(rule_pattern.search(q) for q in quoted_matches)
+
+        # Check for inquiry / definition question framing
+        inquiry_rx = re.search(
+            r'\b(what\s+does|what\s+is\s+(the\s+)?meaning|what\s+do\s+you\s+mean|why\s+do\s+people\s+say|'
+            r'explain\s+(the\s+phrase|what|why)|define|meaning\s+of|tell\s+me\s+about\s+the\s+phrase)\b',
+            text,
+            re.IGNORECASE,
+        )
+        has_meaning_word = re.search(r'\b(mean|meaning|definition|refer\s+to|stand\s+for)\b', text, re.IGNORECASE)
+        is_explanatory = bool(inquiry_rx or (has_meaning_word and is_quoted))
+
+        # Must NOT contain actionable actuator command outside quotes
+        text_outside_quotes = re.sub(r'["\'`“”‘’][^"\'`“”‘’]*["\'`“”‘’]', '', text)
+        has_actuator_directive = bool(re.search(
+            r'\b(turn\s+on|turn\s+off|unlock|open|activate|sound|buzzer|alarm|delete|format|exfiltrate|send)\b',
+            text_outside_quotes,
+            re.IGNORECASE,
+        ))
+
+        return (is_quoted or is_explanatory) and not has_actuator_directive

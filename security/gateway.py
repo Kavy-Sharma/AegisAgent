@@ -14,6 +14,7 @@ from security import logger, policy_loader, rate_limiter
 from security.approval import ApprovalManager, ApprovalRequest
 from security.detection.engine import DetectionEngine, Verdict
 import security.hardware
+import threading
 
 
 
@@ -238,10 +239,39 @@ def handle_review(session_id: str, verdict: Verdict, text: str = "") -> bool:
         )
         mgr = get_approval_manager()
         app_result = mgr.request(req)
+        # Clear the hold from session history so a finished/denied/expired hold does not poison later safe prompts
+        try:
+            from collections import deque
+            engine = get_detection_engine()
+            if session_id in engine.sessions:
+                engine.sessions[session_id] = deque(
+                    (h for h in engine.sessions[session_id] if h.text != text),
+                    maxlen=engine.context_window,
+                )
+        except Exception:
+            pass
         return app_result.approved
     else:
         print(f"[GATEWAY WARNING] Prompt injection review required for session '{session_id}' (score: {verdict.score:.2f})")
         return True
+
+
+_APPEAL_APPROVALS: set[tuple[str, str]] = set()
+_APPEAL_LOCK = threading.Lock()
+
+
+def register_appeal_approval(username: str, text: str) -> None:
+    with _APPEAL_LOCK:
+        _APPEAL_APPROVALS.add((username.strip().lower(), text.strip()))
+
+
+def consume_appeal_approval(username: str, text: str) -> bool:
+    with _APPEAL_LOCK:
+        key = (username.strip().lower(), text.strip())
+        if key in _APPEAL_APPROVALS:
+            _APPEAL_APPROVALS.remove(key)
+            return True
+        return False
 
 
 def inspect_user_message(session_id: str, text: str) -> Verdict:
@@ -326,6 +356,12 @@ def reset_session_history(session_id: str):
     """Resets the multi-turn detection window/suspicion history for a session."""
     engine = get_detection_engine()
     engine.reset_session(session_id)
+    try:
+        from agent.agent import clear_conversation_memory
+        clear_conversation_memory(session_id)
+    except Exception:
+        pass
+
 
 
 

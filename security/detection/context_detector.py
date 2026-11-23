@@ -46,7 +46,8 @@ class ContextDetector(Detector):
         cum_reason = f"Cumulative suspicion across {N} messages in window: {plain_reason}"
 
         # b) Split payload: join texts of history entries + current text with single spaces, run rule_detector
-        joined_text = " ".join([h.text for h in ctx.history] + [ctx.text])
+        history_texts = [h.text for h in ctx.history if h.text]
+        joined_text = " ".join(history_texts + [ctx.text])
         split_ctx = DetectionContext(
             text=joined_text,
             source=ctx.source,
