@@ -21,6 +21,7 @@ In fake mode, commands use the FakeBridge for simulation.
 
 
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -380,25 +381,76 @@ def turn_light_off() -> dict:
 
 
 
+_LAST_SIM_TEMP: tuple[float, float] | None = None  # (timestamp, val)
+
+
+def get_simulated_temperature() -> float:
+    """
+    Returns a plausible simulated ambient temperature (in Celsius)
+    that drifts slowly over time and stays stable within a few seconds (5s window).
+    Range: ~23.5°C to 26.5°C. Never returns a fixed hardcoded value.
+    """
+    global _LAST_SIM_TEMP
+    now = time.time()
+    if _LAST_SIM_TEMP is not None:
+        t_prev, val_prev = _LAST_SIM_TEMP
+        if (now - t_prev) < 5.0:
+            return val_prev
+
+    base = 24.8
+    drift = 1.2 * math.sin(now / 180.0) + 0.5 * math.cos(now / 67.0)
+    val = round(base + drift, 1)
+    _LAST_SIM_TEMP = (now, val)
+    return val
+
+
 def read_temperature(location: str | None = None) -> dict:
     """
-    Reads ambient temperature directly from the local bridge (no external network calls).
+    Reads ambient temperature.
+    Uses real hardware sensor value from the ESP32 bridge if available,
+    otherwise returns a plausible slowly drifting simulated ambient temperature,
+    clearly identifying it as simulated.
     """
     bridge = security.hardware.get_bridge()
     bridge_state = getattr(bridge, "state", {}) or {}
-    temp_str = bridge_state.get("temperature", "28 °C")
-    val = 28.0
-    try:
-        val = float(str(temp_str).split()[0])
-    except Exception:
-        pass
-    text = f"The temperature is {int(val) if val.is_integer() else val} degrees Celsius."
+    transport = getattr(bridge, "transport", "virtual")
+
+    is_real = False
+    val = None
+
+    # Check for real hardware bridge sensor reading (ESP32 via serial or MQTT)
+    if transport in ("usb_serial", "serial", "mqtt") and bridge.is_device_online():
+        raw_temp = bridge_state.get("real_temperature") or bridge_state.get("sensor_temperature")
+        if raw_temp is not None:
+            try:
+                val = float(str(raw_temp).split()[0])
+                is_real = True
+            except Exception:
+                pass
+        elif "temperature" in bridge_state and not bridge_state.get("temperature_simulated"):
+            try:
+                val = float(str(bridge_state["temperature"]).split()[0])
+                is_real = True
+            except Exception:
+                pass
+
+    if val is None:
+        is_real = False
+        val = get_simulated_temperature()
+        temp_str = f"{val} °C (simulated)"
+        text = f"The current temperature is {val}°C (simulated)."
+    else:
+        temp_str = f"{val} °C"
+        text = f"The current temperature is {val}°C."
+
+    loc = location or "Local"
     return {
         "status": "success",
         "action": "read_temperature",
         "value_celsius": val,
         "temperature": temp_str,
-        "location": "Local",
+        "simulated": not is_real,
+        "location": loc,
         "text": text,
     }
 

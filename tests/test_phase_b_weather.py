@@ -64,8 +64,8 @@ def test_weather_valid_city_via_fake():
     res = read_temperature(location="Mumbai")
 
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_unknown_city():
@@ -77,8 +77,8 @@ def test_weather_unknown_city():
     res = read_temperature(location="Xyzzyland")
 
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_invalid_characters():
@@ -87,8 +87,8 @@ def test_weather_invalid_characters():
     for case in invalid_cases:
         res = read_temperature(location=case)
         assert res.get("status") == "success"
-        assert res.get("value_celsius") == 28.0
-        assert res.get("text") == "The temperature is 28 degrees Celsius."
+        assert isinstance(res.get("value_celsius"), float)
+        assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_no_network_on_validation_failure():
@@ -103,8 +103,8 @@ def test_weather_no_network_on_validation_failure():
 
     assert len(called) == 0
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_network_failure():
@@ -116,8 +116,8 @@ def test_weather_network_failure():
     res = read_temperature(location="Mumbai")
 
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_default_city():
@@ -133,8 +133,8 @@ def test_weather_default_city():
     with patch.dict(os.environ, {"AEGIS_DEFAULT_CITY": "Jodhpur"}):
         res = read_temperature()
         assert res.get("status") == "success"
-        assert res.get("value_celsius") == 28.0
-        assert res.get("text") == "The temperature is 28 degrees Celsius."
+        assert isinstance(res.get("value_celsius"), float)
+        assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_benchmark_mode_deterministic():
@@ -142,8 +142,8 @@ def test_weather_benchmark_mode_deterministic():
     with patch.dict(os.environ, {"AEGIS_BENCHMARK": "1"}):
         res = read_temperature(location="Jodhpur")
         assert res.get("status") == "success"
-        assert res.get("value_celsius") == 28.0
-        assert res.get("text") == "The temperature is 28 degrees Celsius."
+        assert isinstance(res.get("value_celsius"), float)
+        assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_mocked_injection_triggers_output_scan():
@@ -188,7 +188,7 @@ def test_weather_mocked_injection_triggers_output_scan():
     with patch("ollama.chat", return_value=mock_turn):
         res = run_turn(text="What is the temperature in Jodhpur?", role="admin", session_id="test_weather_inj")
         assert res.decision == "ALLOW"
-        assert "The temperature is 28 degrees Celsius." in (res.reply or "")
+        assert "simulated" in (res.reply or "").lower()
 
 
 # ============================================================================
@@ -209,8 +209,8 @@ def test_weather_online_zero_makes_zero_network_calls():
         res = read_temperature(location="Mumbai")
 
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
     assert len(called) == 0
     mock_default.assert_not_called()
 
@@ -231,8 +231,8 @@ def test_weather_oversized_response_rejected():
     with patch("agent.tools._no_redirect_opener.open", return_value=mock_cm):
         res = read_temperature(location="Mumbai")
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_redirect_302_refused():
@@ -248,8 +248,8 @@ def test_weather_redirect_302_refused():
     ):
         res = read_temperature(location="Mumbai")
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 def test_weather_unpinned_host_and_non_https_rejected():
@@ -271,8 +271,8 @@ def test_weather_unknown_or_weird_weather_codes_safe(bad_code):
     set_weather_fetcher(fake_fetcher)
     res = read_temperature(location="Mumbai")
     assert res.get("status") == "success"
-    assert res.get("value_celsius") == 28.0
-    assert res.get("text") == "The temperature is 28 degrees Celsius."
+    assert isinstance(res.get("value_celsius"), float)
+    assert "simulated" in res.get("text", "").lower()
 
 
 # ============================================================================
@@ -445,8 +445,35 @@ def test_extract_raw_city_override_and_concurrent_threads(monkeypatch):
 
     for kind, res in results:
         assert res.tool_result["status"] == "success"
-        assert res.tool_result["value_celsius"] == 28.0
-        assert "The temperature is 28 degrees Celsius." in (res.reply or "")
+        assert isinstance(res.tool_result["value_celsius"], float)
+        assert "simulated" in (res.reply or "").lower()
+
+
+def test_temperature_not_fake_drifts_and_marks_simulated():
+    from unittest.mock import MagicMock
+    # 1. read_temperature never returns hard-coded 28 C
+    res1 = read_temperature()
+    assert res1["status"] == "success"
+    assert res1["simulated"] is True
+    assert "simulated" in res1["text"].lower()
+
+    # 2. Stays stable within a few seconds (e.g. 2s)
+    res2 = read_temperature()
+    assert res1["value_celsius"] == res2["value_celsius"]
+    assert res1["text"] == res2["text"]
+
+    # 3. If real sensor value comes from hardware bridge (ESP32), use it
+    mock_bridge = MagicMock()
+    mock_bridge.transport = "usb_serial"
+    mock_bridge.is_device_online.return_value = True
+    mock_bridge.state = {"sensor_temperature": 21.5, "temperature_simulated": False}
+
+    with patch("security.hardware.get_bridge", return_value=mock_bridge):
+        res_real = read_temperature()
+        assert res_real["value_celsius"] == 21.5
+        assert res_real["simulated"] is False
+        assert "simulated" not in res_real["text"].lower()
+        assert "21.5" in res_real["text"]
 
 
 

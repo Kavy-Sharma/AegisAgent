@@ -178,14 +178,15 @@ def describe_result(user_prompt: str, function_name: str, tool_result: Any) -> s
             return "जी, लाइट बंद कर दी गई है।"
 
         elif function_name == "read_temperature" and isinstance(tool_result, dict):
-            if "text" in tool_result:
-                return tool_result["text"]
             if tool_result.get("status") == "error":
                 return f"क्षमा करें, {tool_result.get('error', 'मौसम की जानकारी उपलब्ध नहीं है')}।"
             temp = tool_result.get("value_celsius", 25.0)
             loc = tool_result.get("location", "जोधपुर")
-            cond = tool_result.get("condition", "साफ़")
-            return f"{loc} में वर्तमान तापमान {temp}°C है और मौसम {cond} है।"
+            sim_str = " (सिम्युलेटेड)" if tool_result.get("simulated") else ""
+            cond = tool_result.get("condition")
+            if cond:
+                return f"{loc} में वर्तमान तापमान {temp}°C है और मौसम {cond} है{sim_str}।"
+            return f"{loc} में वर्तमान तापमान {temp}°C है{sim_str}।"
 
         elif function_name == "activate_alarm":
             sec = tool_result.get("duration_seconds", 5) if isinstance(tool_result, dict) else 5
