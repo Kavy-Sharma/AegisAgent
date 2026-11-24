@@ -814,7 +814,7 @@ def run_worker():
             model=MODEL,
             messages=[{"role": "system", "content": warm_sp}, {"role": "user", "content": "hi"}],
             tools=TOOLS,
-            options={"num_predict": 4, "num_ctx": 1024},
+            options={"num_predict": 4, "num_ctx": 1024, "num_thread": 8},
             keep_alive="24h",
         )
         hb_thread.ollama_ok = True

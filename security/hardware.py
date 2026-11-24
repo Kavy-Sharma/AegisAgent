@@ -1600,6 +1600,14 @@ def get_bridge():
                                 pass
                             _bridge_instance._serial = None
                         _bridge_instance = None
+
+                    if _bridge_instance is None or getattr(_bridge_instance, "transport", None) == "virtual":
+                        try:
+                            mqtt_candidate = HardwareBridge()
+                            if mqtt_candidate.is_device_online():
+                                _bridge_instance = mqtt_candidate
+                        except Exception:
+                            pass
                 except Exception:
                     pass
 

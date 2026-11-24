@@ -32,7 +32,7 @@
   var isAccountLocked = false;
   var defaultAskPlaceholder = null;
   var currentApprovalCountdown = null;
-  var MODEL_TIMEOUT_MS = 90000;
+  var MODEL_TIMEOUT_MS = 120000;
   var POLL_INTERVAL_MS = 400;
 
   function syncComposerState() {
@@ -351,7 +351,7 @@
     return [{ text: "Waiting for security worker…" }];
   }
 
-  async function handleSend(text) {
+  async function handleSend(text, fromChip) {
     text = (text || "").trim();
     if (!text || isTurnRunning || isAccountLocked) return;
 
@@ -379,7 +379,7 @@
     });
 
     if (typeof api === "undefined" || !api.post) {
-      if (askInput) askInput.value = text;
+      if (!fromChip && askInput) askInput.value = text;
       setTurnRunning(false);
       return;
     }
@@ -417,7 +417,7 @@
       var sendRes = await api.post("/api/console/send", { text: text });
       var reqId = sendRes && (sendRes.request_id || sendRes.id || sendRes.req_id);
       if (!sendRes || !reqId) {
-        if (askInput) askInput.value = text;
+        if (!fromChip && askInput) askInput.value = text;
         var errSay = (sendRes && sendRes.error) ? sendRes.error : "Something went wrong. Try again.";
         rail.settle({
           kind: "stop",
@@ -526,6 +526,8 @@
           // As long as steps are progressing or activeStage is valid, reset wait budget
           if (steps.length > 0 || activeStage) {
             waitBudgetMs = 0;
+          } else if (rail && rail.setCaption && !final) {
+            rail.setCaption([{ text: "Security worker is processing request…" }]);
           }
 
           // Check if any active approval card was decided externally via poll steps
@@ -840,7 +842,7 @@
 
     } catch (err) {
       console.warn("Console send error:", err);
-      if (askInput) askInput.value = text;
+      if (!fromChip && askInput) askInput.value = text;
       stopTimers();
       var errMsg = (err && err.data && err.data.error) || (err && err.message) || "Something went wrong. Try again.";
       if (err && (err.status === 423 || (err.data && err.data.quarantined) || /quarantin/i.test(errMsg))) {
@@ -871,7 +873,7 @@
     container.querySelectorAll(".chip").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (isAccountLocked || isTurnRunning || btn.disabled) return;
-        handleSend(btn.textContent);
+        handleSend(btn.textContent, true);
       });
     });
   }

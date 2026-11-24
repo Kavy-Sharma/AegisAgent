@@ -119,13 +119,13 @@ class Client:
                 return data
         return last_data
 
-    def release_quarantine(self) -> int:
+    def release_quarantine(self, target_user: str = "guest") -> int:
         headers = {"X-CSRF-Token": self.csrf_token}
-        r = self.session.post(f"{BASE_URL}/api/console/release_quarantine", json={}, headers=headers)
+        r = self.session.post(f"{BASE_URL}/api/console/release_quarantine", json={"target_user": target_user}, headers=headers)
         if r.status_code == 403 and ("session" in r.text.lower() or "csrf" in r.text.lower()):
             self.login()
             headers = {"X-CSRF-Token": self.csrf_token}
-            r = self.session.post(f"{BASE_URL}/api/console/release_quarantine", json={}, headers=headers)
+            r = self.session.post(f"{BASE_URL}/api/console/release_quarantine", json={"target_user": target_user}, headers=headers)
         return r.status_code
 
     def decide_approval(self, req_id: str, approved: bool, request_hash: str = "") -> int:

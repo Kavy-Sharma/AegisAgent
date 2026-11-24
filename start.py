@@ -89,6 +89,35 @@ def _clear_pending_state(data_dir: Path) -> None:
                 pass
 
 
+def _ensure_ollama_running() -> None:
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=1.0) as resp:
+            if resp.status == 200:
+                return
+    except Exception:
+        pass
+    ollama_paths = [
+        Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe")),
+        Path(r"C:\Program Files\Ollama\ollama.exe"),
+    ]
+    for p in ollama_paths:
+        if p.exists():
+            try:
+                subprocess.Popen([str(p), "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                break
+            except Exception:
+                pass
+    for _ in range(15):
+        time.sleep(0.5)
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=1.0) as resp:
+                if resp.status == 200:
+                    print("[STATUS] Ollama Service       : RUNNING & ACCESSIBLE")
+                    return
+        except Exception:
+            pass
+
+
 def _warm_ollama_async() -> None:
     def _warm():
         try:
@@ -99,9 +128,10 @@ def _warm_ollama_async() -> None:
                 model=MODEL,
                 messages=[{"role": "system", "content": warm_sp}, {"role": "user", "content": "hi"}],
                 tools=TOOLS,
-                options={"num_predict": 4, "num_ctx": 1024},
+                options={"num_predict": 4, "num_ctx": 1024, "num_thread": 8},
                 keep_alive="24h",
             )
+            print("[STATUS] Ollama Model         : WARMED IN RAM (KV Cache Active)")
         except Exception:
             pass
 
@@ -193,13 +223,15 @@ def main():
     security.signing.get_secret()
     web.guards.get_web_secret()
 
+    _ensure_ollama_running()
+
     policy = security.policy_loader.POLICY
     hw_cfg = policy.get("hardware", {})
     mode = hw_cfg.get("mode", "fake")
     mosquitto_exe = hw_cfg.get("mosquitto_exe", r"C:\Program Files\mosquitto\mosquitto.exe")
 
     infra_procs: list[tuple[str, subprocess.Popen]] = []
-    if mode == "mqtt":
+    if mode in ("mqtt", "auto"):
         if Path(mosquitto_exe).exists():
             try:
                 conf_path = str(ROOT_DIR / "mosquitto" / "mosquitto.conf")
@@ -209,9 +241,10 @@ def main():
             except Exception as e:
                 print(f"[NOTE] Could not start Mosquitto broker: {e}")
         else:
-            print(f"[NOTE] Mosquitto executable not found at '{mosquitto_exe}'. Skipping.")
-    elif mode == "auto":
-        print("[STATUS] Hardware Mode        : AUTO (Direct USB Plug-and-Play active, broker not required)")
+            if mode == "mqtt":
+                print(f"[NOTE] Mosquitto executable not found at '{mosquitto_exe}'. Skipping.")
+        if mode == "auto":
+            print("[STATUS] Hardware Mode        : AUTO (ESP32 USB Serial or MQTT with Virtual Home fallback)")
     elif mode == "serial":
         print("[STATUS] Hardware Mode        : SERIAL (Direct USB Cable active, broker not required)")
     else:
