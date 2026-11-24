@@ -148,37 +148,73 @@
 
     function finish(ok, isTimeout, fromExternal) {
       if (done) return;
-      done = true;
       if (cardCountdown) {
         clearInterval(cardCountdown);
         cardCountdown = null;
       }
 
-      clear(card);
-      card.className = "approve " + (ok ? "ok" : "stop");
-      card.append(h("p", {
-        text: ok
-          ? (isReview ? "Approved. Continuing request check…" : "Approved by administrator. Dispatching action…")
-          : (isTimeout ? "Approval expired. Nothing was sent to the device." : "Denied by administrator. Nothing was executed.")
-      }));
-
-      if (!fromExternal) {
-        if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.decideApproval) {
-          window.AuraCore.decideApproval(reqId, reqHash, ok).catch(function () {});
-        } else if (typeof api !== "undefined" && api.post && reqId) {
-          api.post("/api/approvals/decide", {
-            request_id: reqId,
-            request_hash: reqHash,
-            approved: ok
-          }).catch(function (err) {
-            console.log("Approval submit notice:", (err && err.message) || err);
-          });
+      function applyUiOutcome(isApproved) {
+        done = true;
+        clear(card);
+        card.className = "approve " + (isApproved ? "ok" : "stop");
+        card.append(h("p", {
+          text: isApproved
+            ? (isReview ? "Approved. Continuing request check…" : "Approved by administrator. Dispatching action…")
+            : (isTimeout ? "Approval expired. Nothing was sent to the device." : "Denied by administrator. Nothing was executed.")
+        }));
+        if (typeof onDecision === "function") {
+          onDecision(isApproved, Boolean(isTimeout));
         }
       }
 
-      if (typeof onDecision === "function") {
-        onDecision(ok, Boolean(isTimeout));
+      if (fromExternal || isTimeout) {
+        applyUiOutcome(ok);
+        return;
       }
+
+      var approveBtn = btns.querySelector(".good");
+      var denyBtn = btns.querySelector(".danger");
+      if (approveBtn) approveBtn.disabled = true;
+      if (denyBtn) denyBtn.disabled = true;
+
+      // Always retrieve the latest authoritative request_hash from /api/approvals/pending
+      var fetchPendingPromise = (typeof api !== "undefined" && api.get)
+        ? api.get("/api/approvals/pending").then(function (res) {
+            if (res && Array.isArray(res.pending)) {
+              for (var i = 0; i < res.pending.length; i++) {
+                if (res.pending[i].request_id === reqId && res.pending[i].request_hash) {
+                  reqHash = res.pending[i].request_hash;
+                  break;
+                }
+              }
+            }
+          }).catch(function () {})
+        : Promise.resolve();
+
+      fetchPendingPromise.then(function () {
+        var callPromise;
+        if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.decideApproval) {
+          callPromise = window.AuraCore.decideApproval(reqId, reqHash, ok);
+        } else if (typeof api !== "undefined" && api.post && reqId) {
+          callPromise = api.post("/api/approvals/decide", {
+            request_id: reqId,
+            request_hash: reqHash,
+            approved: ok
+          });
+        } else {
+          callPromise = Promise.resolve();
+        }
+
+        return callPromise.then(function () {
+          applyUiOutcome(ok);
+        }).catch(function (err) {
+          if (approveBtn) approveBtn.disabled = false;
+          if (denyBtn) denyBtn.disabled = false;
+          var errText = (err && (err.message || err.error)) || "Failed to submit approval";
+          label.textContent = "Error: " + errText;
+          console.log("Approval submit notice:", err);
+        });
+      });
     }
 
     var btns = h("div", { class: "btns" },
@@ -576,17 +612,28 @@
                 if (pendingRes && Array.isArray(pendingRes.pending)) {
                   pendingRes.pending.forEach(function (item) {
                     var appId = item.request_id;
-                    if (appId && !seenAppIds[appId]) {
-                      seenAppIds[appId] = true;
+                    if (appId) {
                       var isRev = (item.kind === "message_review" || item.risk === "REVIEW" || item.tool === "Message needs a human check" || (!item.tool && !item.tool_name));
-                      pendingItems.push({
-                        appId: appId,
-                        hash: item.request_hash || "",
-                        tool: isRev ? "Message needs a human check" : (item.tool || item.tool_name || "action"),
-                        args: item.args || {},
-                        isReview: isRev,
-                        expiresInSeconds: item.expires_in_seconds || item.timeout_seconds || 60
-                      });
+                      var existing = null;
+                      for (var pi = 0; pi < pendingItems.length; pi++) {
+                        if (pendingItems[pi].appId === appId) {
+                          existing = pendingItems[pi];
+                          break;
+                        }
+                      }
+                      if (existing) {
+                        if (item.request_hash) existing.hash = item.request_hash;
+                      } else {
+                        seenAppIds[appId] = true;
+                        pendingItems.push({
+                          appId: appId,
+                          hash: item.request_hash || "",
+                          tool: isRev ? "Message needs a human check" : (item.tool || item.tool_name || "action"),
+                          args: item.args || {},
+                          isReview: isRev,
+                          expiresInSeconds: item.expires_in_seconds || item.timeout_seconds || 60
+                        });
+                      }
                     }
                   });
                 }

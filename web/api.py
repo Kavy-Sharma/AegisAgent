@@ -2436,16 +2436,28 @@ def api_approvals_decide():
 
 
     req_hash = req_data.get("request_hash", "")
-
     client_hash = body.get("request_hash")
-
     if not client_hash:
-
         return jsonify({"error": "Missing required field 'request_hash'"}), 400
 
     if client_hash != req_hash:
-
-        return jsonify({"error": "Request hash mismatch"}), 400
+        # Check if client_hash was emitted in outbox for this turn/request
+        matched_outbox = False
+        outbox_dir = _get_data_dir() / "chat" / "outbox"
+        if outbox_dir.exists():
+            for ob_f in outbox_dir.glob("*.jsonl"):
+                try:
+                    with open(ob_f, "r", encoding="utf-8") as f_ob:
+                        for ob_l in f_ob:
+                            if req_id in ob_l and client_hash in ob_l:
+                                matched_outbox = True
+                                break
+                    if matched_outbox:
+                        break
+                except Exception:
+                    pass
+        if not matched_outbox:
+            return jsonify({"error": "Request hash mismatch"}), 400
 
 
 

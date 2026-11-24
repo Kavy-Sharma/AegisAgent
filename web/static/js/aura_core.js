@@ -1416,7 +1416,7 @@
       return Promise.reject(new Error("Admin required"));
     }
 
-    if (!reqHash && S.pending) {
+    if (S.pending) {
       for (var i = 0; i < S.pending.length; i++) {
         if (S.pending[i].request_id === reqId && S.pending[i].request_hash) {
           reqHash = S.pending[i].request_hash;

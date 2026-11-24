@@ -810,7 +810,7 @@ def run_turn(
     messages.append({"role": "user", "content": text})
 
     try:
-        pred_limit = 128
+        pred_limit = 36 if scope else 45
         response = ollama.chat(
             model=MODEL,
             messages=messages,
