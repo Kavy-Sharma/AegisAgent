@@ -1031,10 +1031,10 @@
           var rem = sRem;
           if (existingMap[reqId] && typeof existingMap[reqId].expires_in_seconds === "number") {
             var localRem = existingMap[reqId].expires_in_seconds;
-            if (Math.abs(sRem - localRem) <= 2) {
+            if (localRem > 0 && Math.abs(sRem - localRem) <= 3) {
               rem = localRem;
             } else {
-              rem = Math.min(localRem, sRem);
+              rem = sRem;
             }
           }
           serverMap[reqId] = {
@@ -1059,10 +1059,21 @@
             } else {
               setMood("wait");
               S.status = "Waiting for approval";
-              S.verdict = "Waiting for an admin to approve " + S.pending.length + " action(s).";
-              for (var k = 0; k < 6; k++) S.gates[k].state = "pass";
-              S.gates[6].state = "active";
-              S.gates[6].ms = "";
+              var isReviewHold = S.pending.some(function (p) {
+                return p.kind === "message_review" || p.risk === "REVIEW" || p.tool === "Message needs a human check" || (!p.tool && !p.tool_name);
+              });
+              if (isReviewHold) {
+                S.gates[0].state = "active";
+                S.gates[0].ms = "";
+                for (var k = 1; k < 9; k++) S.gates[k].state = "none";
+                S.verdict = "Message held for human review. Approve on the left to proceed.";
+              } else {
+                for (var k = 0; k < 6; k++) S.gates[k].state = "pass";
+                S.gates[6].state = "active";
+                S.gates[6].ms = "";
+                for (var k = 7; k < 9; k++) S.gates[k].state = "none";
+                S.verdict = "Waiting for an admin to approve " + S.pending.length + " action(s).";
+              }
               var waitText = (S.role === "admin")
                 ? "This needs admin approval. Approve or deny it on the left."
                 : "This needs admin approval.";

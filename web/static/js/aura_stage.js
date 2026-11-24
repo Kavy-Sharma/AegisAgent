@@ -433,7 +433,7 @@
         if (timeEl) {
           var curText = timeEl.textContent;
           var curSec = parseInt(curText, 10);
-          if (!isNaN(curSec) && remSecs > curSec) {
+          if (!isNaN(curSec) && curSec > 0 && remSecs > curSec) {
             remSecs = curSec;
           }
           timeEl.textContent = remSecs > 0 ? (remSecs + " s") : "Expired";

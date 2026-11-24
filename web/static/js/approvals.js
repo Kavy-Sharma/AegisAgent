@@ -76,8 +76,8 @@
       if (card) {
         if (countdownMap[reqId] && typeof countdownMap[reqId].rem === "number") {
           var localRem = countdownMap[reqId].rem;
-          if (Math.abs(serverRemaining - localRem) > 2) {
-            countdownMap[reqId].rem = Math.min(localRem, serverRemaining);
+          if (localRem <= 0 || Math.abs(serverRemaining - localRem) > 3) {
+            countdownMap[reqId].rem = serverRemaining;
           }
         } else {
           countdownMap[reqId] = { rem: serverRemaining, total: total };

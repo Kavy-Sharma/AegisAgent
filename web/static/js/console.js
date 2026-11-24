@@ -193,14 +193,19 @@
 
       fetchPendingPromise.then(function () {
         var callPromise;
-        if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.decideApproval) {
-          callPromise = window.AuraCore.decideApproval(reqId, reqHash, ok);
-        } else if (typeof api !== "undefined" && api.post && reqId) {
+        if (typeof api !== "undefined" && api.post && reqId) {
           callPromise = api.post("/api/approvals/decide", {
             request_id: reqId,
             request_hash: reqHash,
             approved: ok
+          }).then(function (res) {
+            if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.syncApprovals) {
+              try { window.AuraCore.syncApprovals(); } catch (e) {}
+            }
+            return res;
           });
+        } else if (typeof window !== "undefined" && window.AuraCore && window.AuraCore.decideApproval) {
+          callPromise = window.AuraCore.decideApproval(reqId, reqHash, ok);
         } else {
           callPromise = Promise.resolve();
         }
