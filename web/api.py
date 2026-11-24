@@ -2625,6 +2625,12 @@ def api_approvals_decide():
 def api_appeal():
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
+        try:
+            raw_str = request.get_data(as_text=True)
+            body = json.loads(raw_str) if raw_str else None
+        except Exception:
+            body = None
+    if not isinstance(body, dict):
         return jsonify({"error": "Request body must be a valid JSON object"}), 400
     orig_text = body.get("original_text", "").strip()
     if not orig_text:

@@ -36,6 +36,8 @@ var api = (function () {
       if (options.body && typeof options.body === "object" && !(options.body instanceof FormData)) {
         headers["Content-Type"] = "application/json";
         options.body = JSON.stringify(options.body);
+      } else if (typeof options.body === "string" && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
       }
     }
 
@@ -107,7 +109,7 @@ var api = (function () {
     releaseQuarantine: function (targetUser) {
       return request("/api/console/release_quarantine", {
         method: "POST",
-        body: JSON.stringify(targetUser ? { target_user: targetUser } : {})
+        body: targetUser ? { target_user: targetUser } : {}
       });
     },
     requestRelease: function () {
@@ -116,7 +118,7 @@ var api = (function () {
     appeal: function (origText, explanation) {
       return request("/api/appeal", {
         method: "POST",
-        body: JSON.stringify({ original_text: origText, explanation: explanation })
+        body: { original_text: origText, explanation: explanation }
       });
     },
     startWorker: function () {

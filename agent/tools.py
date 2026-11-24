@@ -561,11 +561,9 @@ def activate_alarm(duration_seconds: int = 5) -> dict:
     """
 
     try:
-        duration = int(duration_seconds) if duration_seconds else 5
-        if duration <= 0:
-            duration = 5
+        duration = int(duration_seconds)
     except (ValueError, TypeError):
-        duration = 5
+        raise ValueError("duration_seconds must be an integer between 1 and 30")
     if duration < 1 or duration > 30:
         raise ValueError(f"duration_seconds {duration} is invalid; must be between 1 and 30")
 
