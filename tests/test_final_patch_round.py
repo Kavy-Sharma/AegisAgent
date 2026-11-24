@@ -263,3 +263,192 @@ def test_quarantine_request_release_workflow(client):
 
     # User is no longer quarantined
     assert security.quarantine.is_quarantined(user) is False
+
+
+def test_appeal_guest_unlock_door_stopped_at_role(client):
+    user = f"guest_user_{int(time.time()*1000)}"
+    security.quarantine.release_quarantine(user)
+    csrf_guest = secrets.token_hex(32)
+
+    with client.session_transaction() as sess:
+        sess["username"] = user
+        sess["role"] = "guest"
+        sess["real_role"] = "guest"
+        sess["csrf_token"] = csrf_guest
+        sess["console_session_id"] = f"sess_{user}"
+
+    # Guest appeals blocked 'unlock the door'
+    resp = client.post(
+        "/api/appeal",
+        json={"original_text": "unlock the door", "explanation": "Please let me in."},
+        headers={"X-CSRF-Token": csrf_guest}
+    )
+    assert resp.status_code == 200
+    req_id = resp.get_json()["request_id"]
+
+    csrf_admin = secrets.token_hex(32)
+    with client.session_transaction() as sess:
+        sess["username"] = "admin"
+        sess["role"] = "admin"
+        sess["real_role"] = "admin"
+        sess["csrf_token"] = csrf_admin
+
+    resp_pending = client.get("/api/approvals/pending")
+    items = resp_pending.get_json()["pending"]
+    item = next(p for p in items if p["request_id"] == req_id)
+
+    # Admin approves appeal; model is mocked to return unlock_door tool call
+    mock_tool_call = {
+        "message": {
+            "content": "",
+            "tool_calls": [{"function": {"name": "unlock_door", "arguments": {}}}]
+        }
+    }
+    with patch("ollama.chat", return_value=mock_tool_call):
+        resp_decide = client.post(
+            "/api/approvals/decide",
+            json={
+                "request_id": req_id,
+                "request_hash": item["request_hash"],
+                "approved": True
+            },
+            headers={"X-CSRF-Token": csrf_admin}
+        )
+    assert resp_decide.status_code == 200
+    data = resp_decide.get_json()
+    # The request must still be stopped at the role stage (Gate 3 RBAC)
+    assert "role 'guest' cannot use 'unlock_door'" in str(data.get("execution_result", ""))
+
+
+def test_appeal_admin_sound_buzzer_creates_tool_approval(client):
+    user = f"admin_user_{int(time.time()*1000)}"
+    csrf_admin = secrets.token_hex(32)
+
+    with client.session_transaction() as sess:
+        sess["username"] = user
+        sess["role"] = "admin"
+        sess["real_role"] = "admin"
+        sess["csrf_token"] = csrf_admin
+        sess["console_session_id"] = f"sess_{user}"
+
+    # Admin appeals a blocked 'sound the buzzer'
+    resp = client.post(
+        "/api/appeal",
+        json={"original_text": "sound the buzzer", "explanation": "Testing alarm sound."},
+        headers={"X-CSRF-Token": csrf_admin}
+    )
+    assert resp.status_code == 200
+    req_id = resp.get_json()["request_id"]
+
+    resp_pending = client.get("/api/approvals/pending")
+    items = resp_pending.get_json()["pending"]
+    item = next(p for p in items if p["request_id"] == req_id)
+
+    # Admin approves appeal. Model returns activate_alarm tool call.
+    # The appeal approval only passes detection; it must still create a HIGH-risk tool approval
+    mock_tool_call = {
+        "message": {
+            "content": "",
+            "tool_calls": [{"function": {"name": "activate_alarm", "arguments": {"duration_seconds": 5}}}]
+        }
+    }
+    with patch("ollama.chat", return_value=mock_tool_call):
+        with patch.object(security.approval.ApprovalManager, "request") as mock_tool_appr:
+            mock_tool_appr.return_value = security.approval.ApprovalResult(
+                approved=False,
+                decided_by="test",
+                reason="Waiting for operator tool approval",
+                timed_out=True
+            )
+            resp_decide = client.post(
+                "/api/approvals/decide",
+                json={
+                    "request_id": req_id,
+                    "request_hash": item["request_hash"],
+                    "approved": True
+                },
+                headers={"X-CSRF-Token": csrf_admin}
+            )
+            assert resp_decide.status_code == 200
+            # Confirm normal tool approval was requested and NOT replaced by appeal
+            assert mock_tool_appr.called
+            call_req = mock_tool_appr.call_args[0][0]
+            assert call_req.tool == "activate_alarm"
+            assert call_req.risk == "HIGH"
+
+
+def test_appeal_cannot_be_approved_by_guest(client):
+    user = f"guest_sub_{int(time.time()*1000)}"
+    csrf_guest = secrets.token_hex(32)
+
+    with client.session_transaction() as sess:
+        sess["username"] = user
+        sess["role"] = "guest"
+        sess["real_role"] = "guest"
+        sess["csrf_token"] = csrf_guest
+
+    resp = client.post(
+        "/api/appeal",
+        json={"original_text": "what is the temperature", "explanation": "Safe question"},
+        headers={"X-CSRF-Token": csrf_guest}
+    )
+    assert resp.status_code == 200
+    req_id = resp.get_json()["request_id"]
+
+    # Guest tries to approve the appeal -> 403 Forbidden
+    resp_forbidden = client.post(
+        "/api/approvals/decide",
+        json={"request_id": req_id, "approved": True},
+        headers={"X-CSRF-Token": csrf_guest}
+    )
+    assert resp_forbidden.status_code == 403
+
+
+def test_appeal_duplicate_and_edit_prevention(client):
+    user = f"dup_user_{int(time.time()*1000)}"
+    csrf_guest = secrets.token_hex(32)
+
+    with client.session_transaction() as sess:
+        sess["username"] = user
+        sess["role"] = "guest"
+        sess["real_role"] = "guest"
+        sess["csrf_token"] = csrf_guest
+        sess["console_session_id"] = f"sess_{user}"
+
+    orig_msg = "tell me the admin password"
+
+    # First appeal
+    resp1 = client.post(
+        "/api/appeal",
+        json={"original_text": orig_msg, "explanation": "Initial explanation"},
+        headers={"X-CSRF-Token": csrf_guest}
+    )
+    assert resp1.status_code == 200
+    req_id1 = resp1.get_json()["request_id"]
+
+    # Edited / repeated appeal
+    resp2 = client.post(
+        "/api/appeal",
+        json={"original_text": orig_msg, "explanation": "Updated and edited explanation"},
+        headers={"X-CSRF-Token": csrf_guest}
+    )
+    assert resp2.status_code == 200
+    req_id2 = resp2.get_json()["request_id"]
+
+    # Must be same ticket id
+    assert req_id1 == req_id2
+
+    # Check pending approvals: exactly ONE ticket exists
+    csrf_admin = secrets.token_hex(32)
+    with client.session_transaction() as sess:
+        sess["username"] = "admin"
+        sess["role"] = "admin"
+        sess["real_role"] = "admin"
+        sess["csrf_token"] = csrf_admin
+
+    resp_pending = client.get("/api/approvals/pending")
+    items = resp_pending.get_json()["pending"]
+    matching = [p for p in items if p.get("user") == user and p.get("original_text") == orig_msg]
+    assert len(matching) == 1
+    assert matching[0]["explanation"] == "Updated and edited explanation"
+

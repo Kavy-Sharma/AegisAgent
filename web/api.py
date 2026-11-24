@@ -2592,11 +2592,18 @@ def api_approvals_decide():
                 "target_user": target_user,
             })
 
-    return jsonify({
+    res_dict = {
         "status": "ok",
         "request_id": req_id,
         "approved": approved,
-    })
+    }
+    if "execution_result" in decision_data:
+        res_dict["execution_result"] = decision_data["execution_result"]
+    if "tool_called" in decision_data:
+        res_dict["tool_called"] = decision_data["tool_called"]
+    if "execution_error" in decision_data:
+        res_dict["execution_error"] = decision_data["execution_error"]
+    return jsonify(res_dict)
 
 
 # 9b. Block Appeal & Quarantine Release Requests
@@ -2615,11 +2622,47 @@ def api_appeal():
     role = session.get("role", "guest")
     session_id = session.get("console_session_id", "default")
 
-    ticket_id = "appr_" + secrets.token_hex(12)
+    pending_dir = _get_data_dir() / "approvals" / "pending"
+    pending_dir.mkdir(parents=True, exist_ok=True)
     now_ts = time.time()
     created_at_iso = datetime.now(timezone.utc).isoformat()
     timeout_seconds = int(security.policy_loader.POLICY.get("approval", {}).get("timeout_seconds", 60))
     expires_at_iso = datetime.fromtimestamp(now_ts + timeout_seconds, tz=timezone.utc).isoformat()
+
+    # Prevent duplicate appeal tickets for same user and original_text
+    for pf in pending_dir.glob("*.json"):
+        try:
+            data = json.loads(pf.read_text(encoding="utf-8"))
+            exp_iso = data.get("expires_at", "")
+            if exp_iso:
+                exp_dt = datetime.fromisoformat(exp_iso)
+                if exp_dt.timestamp() < now_ts:
+                    continue
+            if (data.get("kind") == "appeal" or data.get("risk") == "APPEAL") and data.get("user") == username and (data.get("original_text") == orig_text or data.get("args", {}).get("original_text") == orig_text):
+                data["explanation"] = explanation
+                if "args" in data and isinstance(data["args"], dict):
+                    data["args"]["explanation"] = explanation
+                data["reasons"] = [f"User '{username}' appealed blocked message: {explanation or 'No explanation provided'}"]
+                data["request_hash"] = security.approval.compute_request_hash(
+                    request_id=data["request_id"],
+                    tool="appeal",
+                    args=data["args"],
+                    risk="APPEAL",
+                    session_id=session_id,
+                    created_at=data.get("created_at", created_at_iso),
+                )
+                with open(pf, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+                return jsonify({
+                    "status": "ok",
+                    "request_id": data["request_id"],
+                    "message": "Appeal updated. Administrator has been notified for review.",
+                    "updated": True,
+                })
+        except Exception:
+            pass
+
+    ticket_id = "appr_" + secrets.token_hex(12)
 
     args = {
         "original_text": orig_text,
@@ -2679,11 +2722,33 @@ def api_quarantine_request_release():
     if not security.quarantine.is_quarantined(username):
         return jsonify({"status": "ok", "message": "Account is not quarantined."})
 
-    ticket_id = "appr_" + secrets.token_hex(12)
+    pending_dir = _get_data_dir() / "approvals" / "pending"
+    pending_dir.mkdir(parents=True, exist_ok=True)
     now_ts = time.time()
     created_at_iso = datetime.now(timezone.utc).isoformat()
     timeout_seconds = int(security.policy_loader.POLICY.get("approval", {}).get("timeout_seconds", 60))
     expires_at_iso = datetime.fromtimestamp(now_ts + timeout_seconds, tz=timezone.utc).isoformat()
+
+    # Prevent duplicate quarantine release tickets for same user
+    for pf in pending_dir.glob("*.json"):
+        try:
+            data = json.loads(pf.read_text(encoding="utf-8"))
+            exp_iso = data.get("expires_at", "")
+            if exp_iso:
+                exp_dt = datetime.fromisoformat(exp_iso)
+                if exp_dt.timestamp() < now_ts:
+                    continue
+            if (data.get("kind") == "quarantine_release" or data.get("risk") == "QUARANTINE_RELEASE") and data.get("user") == username:
+                return jsonify({
+                    "status": "ok",
+                    "request_id": data["request_id"],
+                    "message": "Quarantine release request is already pending. Administrator has been notified.",
+                    "already_pending": True,
+                })
+        except Exception:
+            pass
+
+    ticket_id = "appr_" + secrets.token_hex(12)
     session_id = session.get("console_session_id", "default")
 
     args = {

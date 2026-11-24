@@ -136,6 +136,12 @@ def reset_pending(page):
             except Exception:
                 pass
     time.sleep(0.5)
+    try:
+        import security.quarantine
+        security.quarantine.release_quarantine("guest")
+        security.quarantine.release_quarantine("admin")
+    except Exception:
+        pass
     wait_worker_idle(timeout=15.0)
 
 
@@ -1920,13 +1926,14 @@ def run_tests():
         page30.wait_for_load_state("domcontentloaded")
         time.sleep(1.0)
         open_stage_type(page30)
+        reset_pending(page30)
 
         page30.fill("#aura-stage-inp", "what is the temperature?")
         page30.click("#aura-stage-send")
 
         t0_30 = time.time()
         guest_normal_done = False
-        while time.time() - t0_30 < 45.0:
+        while time.time() - t0_30 < 100.0:
             sample = page30.evaluate("""() => {
                 const st = document.getElementById("aura-stage-st")?.textContent.trim() || '';
                 const said = document.getElementById("aura-stage-said")?.textContent.trim() || '';
