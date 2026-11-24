@@ -343,6 +343,9 @@
                 window.app.showToast("Quarantine released", "Account lock cleared.", "ok", 4500);
               }
               updateHealth();
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("aegis:quarantine-released"));
+              }
               if (document.getElementById("chat-thread")) {
                 window.location.reload();
               }

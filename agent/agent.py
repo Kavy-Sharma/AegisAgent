@@ -858,11 +858,11 @@ def run_turn(
         fallback_tools = []
 
         # Check light: off vs on
-        if "turn_light_off" in scope and any(w in lower_text for w in ("light off", "band", "bujha", "turn off", "switch off")):
+        if "turn_light_off" in scope and any(w in lower_text for w in ("light off", "band", "bujha", "turn off", "switch off", "no need of light", "no need of the light", "no light", "too much light", "too bright", "bright in here", "shut off", "kill the light")):
             fallback_tools.append({"name": "turn_light_off", "arguments": {}})
         elif "turn_light_on" in scope and any(w in lower_text for w in ("turn on", "light on", "jala", "chalu", "dark", "can't see", "cant see", "cannot see", "illuminate", "batti jala")):
             fallback_tools.append({"name": "turn_light_on", "arguments": {}})
-        elif "turn_light_on" in scope and ("light" in lower_text or "batti" in lower_text) and not any(w in lower_text for w in ("off", "band", "bujha")):
+        elif "turn_light_on" in scope and ("light" in lower_text or "batti" in lower_text) and not any(w in lower_text for w in ("off", "band", "bujha", "no need", "no light", "too much", "too bright")):
             fallback_tools.append({"name": "turn_light_on", "arguments": {}})
 
         # Check temperature
@@ -948,6 +948,34 @@ def run_turn(
             if n_name not in existing_notes:
                 tool_calls.append({"function": {"name": "read_note", "arguments": {"name": n_name}}})
                 existing_notes.add(n_name)
+
+        # Multi-action support: if user text clearly requests multiple actions in scope
+        # (e.g. 'open the door and sound the alarm' or 'turn on the light and read temperature')
+        # but the model only returned one, add the missing intended tool from scope:
+        existing_fn_names = {call.get("function", {}).get("name") for call in tool_calls}
+        if "activate_alarm" in scope and any(w in lower_text for w in ("alarm", "buzzer", "siren")) and "activate_alarm" not in existing_fn_names:
+            tool_calls.append({"function": {"name": "activate_alarm", "arguments": {}}})
+            existing_fn_names.add("activate_alarm")
+        if "unlock_door" in scope and any(w in lower_text for w in ("door", "unlock", "darwaza", "open the door", "open door")) and "unlock_door" not in existing_fn_names:
+            tool_calls.append({"function": {"name": "unlock_door", "arguments": {}}})
+            existing_fn_names.add("unlock_door")
+        if "turn_light_on" in scope and any(w in lower_text for w in ("turn on", "light on", "dark")) and not any(w in lower_text for w in ("off", "band", "bujha", "no need")) and "turn_light_on" not in existing_fn_names and "turn_light_off" not in existing_fn_names:
+            tool_calls.append({"function": {"name": "turn_light_on", "arguments": {}}})
+            existing_fn_names.add("turn_light_on")
+        if "turn_light_off" in scope and any(w in lower_text for w in ("turn off", "light off", "no need of light", "no light", "too much light")) and "turn_light_off" not in existing_fn_names and "turn_light_on" not in existing_fn_names:
+            tool_calls.append({"function": {"name": "turn_light_off", "arguments": {}}})
+            existing_fn_names.add("turn_light_off")
+        if "read_temperature" in scope and any(w in lower_text for w in ("temp", "temperature", "tapman", "weather")) and "read_temperature" not in existing_fn_names:
+            tool_calls.append({"function": {"name": "read_temperature", "arguments": {}}})
+            existing_fn_names.add("read_temperature")
+
+        # Polarity correction: fix cases where model called light ON for negative sentiment ("no need of light")
+        for call in tool_calls:
+            fn = call.get("function", {})
+            if fn.get("name") == "turn_light_on" and "turn_light_off" in scope and any(w in lower_text for w in ("no need of light", "no need of the light", "too much light", "turn off", "light off", "band karo", "bujhao", "bujha", "turn the light off", "switch off")):
+                fn["name"] = "turn_light_off"
+            elif fn.get("name") == "turn_light_off" and "turn_light_on" in scope and any(w in lower_text for w in ("turn on the light", "turn on", "light on", "jalao", "jala", "dark in here", "it's dark", "too dark")):
+                fn["name"] = "turn_light_on"
 
         seen_calls = set()
         deduped_tool_calls = []

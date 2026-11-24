@@ -950,15 +950,26 @@
 
     if (hasRealCard) {
       setMood("wait");
-      for (var k = 0; k < 6; k++) S.gates[k].state = "pass";
-      S.gates[6].state = "active";
-      S.gates[6].ms = "";
-      S.gates[7].state = "none";
-      S.gates[8].state = "none";
+      var isReviewHold = S.pending.some(function (p) {
+        return p.kind === "message_review" || p.risk === "REVIEW" || p.tool === "Message needs a human check" || (!p.tool && !p.tool_name);
+      });
+      if (isReviewHold) {
+        S.gates[0].state = "active";
+        S.gates[0].ms = "";
+        for (var k = 1; k < 9; k++) S.gates[k].state = "none";
+      } else {
+        for (var k = 0; k < 6; k++) S.gates[k].state = "pass";
+        S.gates[6].state = "active";
+        S.gates[6].ms = "";
+        S.gates[7].state = "none";
+        S.gates[8].state = "none";
+      }
 
       S.status = "Waiting for approval";
       var pCount = S.pending.length;
-      S.verdict = "Waiting for an admin to approve " + pCount + " action(s).";
+      S.verdict = isReviewHold
+        ? "Message held for human review. Approve on the left to proceed."
+        : ("Waiting for an admin to approve " + pCount + " action(s).");
       var waitText = (S.role === "admin")
         ? "This needs admin approval. Approve or deny it on the left."
         : "This needs admin approval.";
@@ -1503,9 +1514,35 @@
         resetGates();
         setStatusText("All 9 gates on standby");
         say("Account released. I am back on duty.");
+        var slot = document.getElementById("quarantine-banner-slot");
+        if (slot) {
+          slot.replaceChildren();
+          slot.classList.add("is-hidden");
+        }
+        if (typeof window !== "undefined" && typeof window.updateHealth === "function") {
+          try { window.updateHealth(); } catch (e) {}
+        }
         emit();
         saveSession();
       });
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("aegis:quarantine-released", function () {
+      S.locked = false;
+      S.note = null;
+      setMood("idle");
+      resetGates();
+      setStatusText("All 9 gates on standby");
+      say("Account released. I am back on duty.");
+      var slot = document.getElementById("quarantine-banner-slot");
+      if (slot) {
+        slot.replaceChildren();
+        slot.classList.add("is-hidden");
+      }
+      emit();
+      saveSession();
+    });
   }
 
   function submitAppeal(text, explanation) {
