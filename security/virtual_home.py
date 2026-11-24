@@ -54,7 +54,7 @@ class VirtualBridge:
             "light": "off",
             "door": "locked",
             "alarm": "off",
-            "temperature": "28 °C",
+            "temperature": "--",
             "temperature_simulated": True,
             "door_locked": True,
             "light_on": False,

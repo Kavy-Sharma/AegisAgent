@@ -382,6 +382,7 @@ def turn_light_off() -> dict:
 
 
 _LAST_SIM_TEMP: tuple[float, float] | None = None  # (timestamp, val)
+_WEATHER_CACHE: dict[str, tuple[float, float]] = {}  # city_key -> (timestamp, val)
 
 
 def get_simulated_temperature() -> float:
@@ -404,44 +405,132 @@ def get_simulated_temperature() -> float:
     return val
 
 
+def get_outdoor_temperature(city: str = "Jodhpur") -> float | None:
+    """
+    Fetches real outdoor temperature via Open-Meteo for the configured city.
+    Caches the result for 10 minutes (600 seconds).
+    """
+    if os.environ.get("AEGIS_WEATHER_ONLINE") == "0":
+        return None
+    if _is_benchmark_active() and _weather_fetcher is None:
+        return None
+
+    city_clean = city.strip()
+    if not city_clean:
+        city_clean = "Jodhpur"
+
+    now = time.time()
+    cache_entry = _WEATHER_CACHE.get(city_clean.lower())
+    if cache_entry and (now - cache_entry[0]) < 600.0:
+        return cache_entry[1]
+
+    lat: float | None = None
+    lon: float | None = None
+
+    if city_clean.lower() == "jodhpur":
+        lat, lon = 26.2389, 73.0243
+    else:
+        is_valid, validated_city = validate_city_name(city_clean)
+        if not is_valid:
+            return None
+        try:
+            encoded_city = urllib.parse.quote(validated_city)
+            geo_url = f"https://geocoding-api.open-meteo.com/v1/search?name={encoded_city}&count=1"
+            geo_data = _fetch_weather_json(geo_url)
+            results = geo_data.get("results") or []
+            if results:
+                lat = float(results[0].get("latitude"))
+                lon = float(results[0].get("longitude"))
+        except Exception:
+            pass
+
+    if lat is None or lon is None:
+        return None
+
+    try:
+        weather_url = f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m"
+        w_data = _fetch_weather_json(weather_url)
+        current = w_data.get("current") or {}
+        temp_val = current.get("temperature_2m")
+        if temp_val is not None:
+            temp_float = round(float(temp_val), 1)
+            _WEATHER_CACHE[city_clean.lower()] = (now, temp_float)
+            return temp_float
+    except Exception:
+        pass
+
+    return None
+
+
 def read_temperature(location: str | None = None) -> dict:
     """
     Reads ambient temperature.
-    Uses real hardware sensor value from the ESP32 bridge if available,
-    otherwise returns a plausible slowly drifting simulated ambient temperature,
-    clearly identifying it as simulated.
+    Priority 1: Real hardware sensor value from the ESP32 bridge if available.
+    Priority 2: Real outdoor temperature via Open-Meteo for configured city (default Jodhpur, India) with 10-minute cache.
+    Priority 3 fallback: Plausible slowly drifting simulated ambient temperature.
+    Clearly identifies the source in the reply.
     """
     bridge = security.hardware.get_bridge()
     bridge_state = getattr(bridge, "state", {}) or {}
     transport = getattr(bridge, "transport", "virtual")
 
     is_real = False
+    source = "simulated"
     val = None
 
-    # Check for real hardware bridge sensor reading (ESP32 via serial or MQTT)
+    # Priority 1: Check for real hardware bridge sensor reading (ESP32 via serial or MQTT)
     if transport in ("usb_serial", "serial", "mqtt") and bridge.is_device_online():
         raw_temp = bridge_state.get("real_temperature") or bridge_state.get("sensor_temperature")
         if raw_temp is not None:
             try:
                 val = float(str(raw_temp).split()[0])
                 is_real = True
+                source = "sensor"
             except Exception:
                 pass
         elif "temperature" in bridge_state and not bridge_state.get("temperature_simulated"):
             try:
                 val = float(str(bridge_state["temperature"]).split()[0])
                 is_real = True
+                source = "sensor"
             except Exception:
                 pass
 
+    # Priority 2: Real outdoor temperature via Open-Meteo for configured city (default Jodhpur) with 10-minute cache
+    if val is None:
+        default_city = os.environ.get("AEGIS_DEFAULT_CITY", "Jodhpur")
+        target_city = (location.strip() if location and location.strip().lower() not in ("local", "indoor", "room", "home") else default_city)
+        outdoor_val = get_outdoor_temperature(target_city)
+        if outdoor_val is not None:
+            val = outdoor_val
+            is_real = True
+            source = f"outdoor, {target_city}"
+
+    # Priority 3 fallback: Plausible drifting simulated temperature
     if val is None:
         is_real = False
+        source = "simulated"
         val = get_simulated_temperature()
+
+    if source == "simulated":
         temp_str = f"{val} °C (simulated)"
         text = f"The current temperature is {val}°C (simulated)."
+    elif source == "sensor":
+        temp_str = f"{val} °C (sensor)"
+        text = f"The current temperature is {val}°C (sensor)."
     else:
-        temp_str = f"{val} °C"
-        text = f"The current temperature is {val}°C."
+        temp_str = f"{val} °C ({source})"
+        text = f"The current temperature is {val}°C ({source})."
+
+    # Update bridge state and persist to virtual home state
+    try:
+        bridge.state["temperature"] = f"{val} °C"
+        bridge.state["temperature_source"] = source
+        bridge.state["temperature_simulated"] = not is_real
+        if hasattr(bridge, "_save_state"):
+            bridge._save_state()
+    except Exception:
+        pass
 
     loc = location or "Local"
     return {
@@ -449,6 +538,7 @@ def read_temperature(location: str | None = None) -> dict:
         "action": "read_temperature",
         "value_celsius": val,
         "temperature": temp_str,
+        "source": source,
         "simulated": not is_real,
         "location": loc,
         "text": text,
@@ -609,7 +699,7 @@ def read_device_status() -> dict[str, Any]:
     light_state = bridge_state.get("light", "off")
     door_state = bridge_state.get("door", "locked")
     alarm_state = bridge_state.get("alarm", "off")
-    temp_state = bridge_state.get("temperature", "28 °C")
+    temp_state = bridge_state.get("temperature", "--")
 
     # Result wording: "The light is on. The door is locked. The alarm is off."
     wording = f"The light is {light_state}. The door is {door_state}. The alarm is {alarm_state}."

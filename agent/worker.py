@@ -808,16 +808,18 @@ def run_worker():
     # Warm up Ollama model
     print("[WORKER] Warming up Ollama model...")
     try:
+        from agent.agent import build_system_prompt
+        warm_sp = build_system_prompt(role="admin", tools=TOOLS, include_runtime_guidance=True)
         ollama.chat(
             model=MODEL,
-            messages=[{"role": "user", "content": "hi"}],
+            messages=[{"role": "system", "content": warm_sp}, {"role": "user", "content": "hi"}],
             tools=TOOLS,
-            options={"num_predict": 8},
-            keep_alive="30m",
+            options={"num_predict": 4, "num_ctx": 1024},
+            keep_alive="24h",
         )
         hb_thread.ollama_ok = True
         hb_thread.model_warm = True
-        print("[WORKER] Model warmed up and ready.")
+        print("[WORKER] Model warmed up and ready in RAM (KV cache prefilled).")
     except Exception as e:
         print(f"[WORKER] Notice: Ollama not reachable on start ({e}). Continuing.")
     hb_thread.write_heartbeat()

@@ -610,11 +610,18 @@ class DashboardApprovalProvider(ApprovalProvider):
 
 
     def request_approval(self, req: ApprovalRequest) -> ApprovalResult:
-
-        created_at_iso = req.created_at or datetime.now(timezone.utc).isoformat()
-
+        # Approval timer starts strictly when approval card is created, not when the model request began
         now_ts = time.time()
-
+        created_at_iso = datetime.now(timezone.utc).isoformat()
+        req.created_at = created_at_iso
+        req.request_hash = compute_request_hash(
+            request_id=req.request_id,
+            tool=req.tool,
+            args=req.args,
+            risk=req.risk,
+            session_id=req.session_id,
+            created_at=req.created_at,
+        )
         expires_at_iso = datetime.fromtimestamp(now_ts + self.timeout_seconds, tz=timezone.utc).isoformat()
 
 
@@ -1121,4 +1128,107 @@ class ApprovalManager:
         self.audit_logger.log_approval_decision(req, res)
 
         return res
+
+
+def submit_appeal_ticket(username: str, role: str, session_id: str, orig_text: str, explanation: str) -> dict:
+    """
+    Submits or updates an appeal ticket for a blocked prompt.
+    Safe against duplicates for the same user and text.
+    Admin sees the ticket in Approvals.
+    """
+    import secrets
+    if os.environ.get("AEGIS_APPROVALS_DIR"):
+        base_dir = Path(os.environ["AEGIS_APPROVALS_DIR"])
+    elif os.environ.get("AEGIS_DATA_DIR"):
+        base_dir = Path(os.environ["AEGIS_DATA_DIR"]) / "approvals"
+    else:
+        base_dir = Path(__file__).resolve().parent.parent / "data" / "approvals"
+
+    pending_dir = base_dir / "pending"
+    pending_dir.mkdir(parents=True, exist_ok=True)
+    now_ts = time.time()
+    created_at_iso = datetime.now(timezone.utc).isoformat()
+    timeout_seconds = int(security.policy_loader.POLICY.get("approval", {}).get("timeout_seconds", 60))
+    expires_at_iso = datetime.fromtimestamp(now_ts + timeout_seconds, tz=timezone.utc).isoformat()
+
+    # Prevent duplicate appeal tickets for same user and original_text
+    for pf in pending_dir.glob("*.json"):
+        try:
+            data = json.loads(pf.read_text(encoding="utf-8"))
+            exp_iso = data.get("expires_at", "")
+            if exp_iso:
+                exp_dt = datetime.fromisoformat(exp_iso)
+                if exp_dt.timestamp() < now_ts:
+                    continue
+            if (data.get("kind") == "appeal" or data.get("risk") == "APPEAL") and data.get("user") == username and (data.get("original_text") == orig_text or data.get("args", {}).get("original_text") == orig_text):
+                data["explanation"] = explanation
+                if "args" in data and isinstance(data["args"], dict):
+                    data["args"]["explanation"] = explanation
+                data["reasons"] = [f"User '{username}' appealed blocked message: {explanation or 'No explanation provided'}"]
+                data["request_hash"] = compute_request_hash(
+                    request_id=data["request_id"],
+                    tool="appeal",
+                    args=data["args"],
+                    risk="APPEAL",
+                    session_id=session_id,
+                    created_at=data.get("created_at", created_at_iso),
+                )
+                with open(pf, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+                return {
+                    "status": "ok",
+                    "request_id": data["request_id"],
+                    "message": "Sent to the admin. You will see the result here.",
+                    "updated": True,
+                }
+        except Exception:
+            pass
+
+    ticket_id = "appr_" + secrets.token_hex(12)
+    args = {
+        "original_text": orig_text,
+        "explanation": explanation,
+        "user": username,
+        "role": role,
+        "session_id": session_id,
+    }
+    req_hash = compute_request_hash(
+        request_id=ticket_id,
+        tool="appeal",
+        args=args,
+        risk="APPEAL",
+        session_id=session_id,
+        created_at=created_at_iso,
+    )
+    ticket_data = {
+        "request_id": ticket_id,
+        "kind": "appeal",
+        "tool": "appeal",
+        "user": username,
+        "role": role,
+        "original_text": orig_text,
+        "explanation": explanation,
+        "args": args,
+        "risk": "APPEAL",
+        "reasons": [f"User '{username}' appealed blocked message: {explanation or 'No explanation provided'}"],
+        "request_hash": req_hash,
+        "created_at": created_at_iso,
+        "expires_at": expires_at_iso,
+    }
+    pending_file = pending_dir / f"{ticket_id}.json"
+    with open(pending_file, "w", encoding="utf-8") as f:
+        json.dump(ticket_data, f, indent=2)
+
+    security.logger.log_event("block_appeal_submitted", {
+        "request_id": ticket_id,
+        "user": username,
+        "original_text": orig_text,
+        "explanation": explanation,
+    })
+
+    return {
+        "status": "ok",
+        "request_id": ticket_id,
+        "message": "Sent to the admin. You will see the result here.",
+    }
 

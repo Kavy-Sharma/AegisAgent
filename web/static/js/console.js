@@ -115,11 +115,11 @@
     return (toolName || "action").replace(/_/g, " ");
   }
 
-  function renderApprovalCard(container, rail, reqId, reqHash, toolName, toolArgs, onDecision) {
-    var secs = 60;
+  function renderApprovalCard(container, rail, reqId, reqHash, toolName, toolArgs, onDecision, initialSecs) {
+    var secs = (typeof initialSecs === "number" && initialSecs > 0) ? initialSecs : 60;
     var barFill = h("i");
     var bar = h("div", { class: "bar" }, barFill);
-    var label = h("p", { text: "Waiting for a human OK. Expires in 60 s." });
+    var label = h("p", { text: "Waiting for a human OK. Expires in " + secs + " s." });
     var isReview = (toolName === "Message needs a human check" || toolName === "message_review" || (toolName && toolName.indexOf("human check") !== -1));
     var humanTitle = formatHumanActionTitle(toolName, toolArgs);
     var actionHeader = h("div", { class: "approve-title" },
@@ -266,24 +266,49 @@
     if (!host || !blockedText) return;
     var btn = h("button", { class: "btn secondary btn-sm", type: "button", text: "This was a mistake, ask an admin to review" });
     btn.addEventListener("click", function () {
-      var reason = window.prompt("Explain why this was not an attack (optional):", "");
-      if (reason === null) return;
-      btn.disabled = true;
-      btn.textContent = "Submitting appeal...";
-      api.appeal(blockedText, reason)
-        .then(function () {
-          btn.textContent = "Appeal submitted to admin";
-          if (window.app && window.app.showToast) {
-            window.app.showToast("Appeal Submitted", "An administrator has been notified to review this block.", "ok", 4500);
-          }
-        })
-        .catch(function (err) {
-          btn.disabled = false;
-          btn.textContent = "This was a mistake, ask an admin to review";
-          if (window.app && window.app.showToast) {
-            window.app.showToast("Appeal Failed", (err && err.message) || "Could not submit appeal.", "danger", 4500);
-          }
-        });
+      var existing = document.getElementById("aegis-appeal-modal");
+      if (existing) existing.remove();
+
+      var backdrop = h("div", { id: "aegis-appeal-modal", class: "aegis-modal-backdrop" });
+      var title = h("h3", { id: "aegis-appeal-title", text: "Appeal Blocked Message" });
+      var exp = h("p", { text: "If you believe this message was blocked by mistake, explain why below. An administrator will review your request." });
+      var textarea = h("textarea", { class: "input", placeholder: "Explain why this was not an attack (optional)...", rows: 3 });
+      var btnSend = h("button", { type: "button", class: "btn btn-primary btn-sm", text: "Send Appeal" });
+      var btnCancel = h("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Cancel" });
+
+      btnCancel.addEventListener("click", function () {
+        backdrop.remove();
+      });
+
+      btnSend.addEventListener("click", function () {
+        var reason = textarea.value.trim();
+        btnSend.disabled = true;
+        btnCancel.disabled = true;
+        btnSend.textContent = "Sending...";
+        api.appeal(blockedText, reason)
+          .then(function () {
+            backdrop.remove();
+            btn.disabled = true;
+            btn.textContent = "Sent to the admin. You will see the result here.";
+            if (window.app && window.app.showToast) {
+              window.app.showToast("Appeal Sent", "Sent to the admin. You will see the result here.", "ok", 4500);
+            }
+          })
+          .catch(function (err) {
+            btnSend.disabled = false;
+            btnCancel.disabled = false;
+            btnSend.textContent = "Send Appeal";
+            if (window.app && window.app.showToast) {
+              window.app.showToast("Appeal Failed", (err && err.message) || "Could not submit appeal.", "danger", 4500);
+            }
+          });
+      });
+
+      var actions = h("div", { class: "aegis-modal-actions" }, [btnSend, btnCancel]);
+      var card = h("div", { class: "aegis-modal-card card", role: "dialog", "aria-labelledby": "aegis-appeal-title" }, [title, exp, textarea, actions]);
+      backdrop.appendChild(card);
+      document.body.appendChild(backdrop);
+      textarea.focus();
     });
     host.append(h("div", { class: "btnrow" }, btn));
     scrollThreadToBottom();
@@ -557,7 +582,8 @@
                         hash: item.request_hash || "",
                         tool: isRev ? "Message needs a human check" : (item.tool || item.tool_name || "action"),
                         args: item.args || {},
-                        isReview: isRev
+                        isReview: isRev,
+                        expiresInSeconds: item.expires_in_seconds || item.timeout_seconds || 60
                       });
                     }
                   });
@@ -569,8 +595,10 @@
           }
 
           if (!final && pendingItems.length > 0) {
+            var reviewItems = pendingItems.filter(function (it) { return it.isReview; });
+            var itemsToRender = (reviewItems.length > 0) ? [reviewItems[0]] : pendingItems;
             var pendingIds = {};
-            pendingItems.forEach(function (item) {
+            itemsToRender.forEach(function (item) {
               var appId = item.appId;
               pendingIds[appId] = true;
               if (decidedApprovalCards[appId]) {
@@ -639,7 +667,8 @@
                         });
                       }
                     }
-                  }
+                  },
+                  item.expiresInSeconds
                 );
               }
             });

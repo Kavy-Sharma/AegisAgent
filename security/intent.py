@@ -49,6 +49,42 @@ HINGLISH_INTENTS = {
     },
 }
 
+# Semantic paraphrase intents: allows AI to understand user meaning naturally
+PARAPHRASE_INTENTS = {
+    "paraphrase_light_on": {
+        "keywords": [
+            "dark in here", "it's dark", "its dark", "getting dark", "so dark",
+            "too dark", "can't see", "cant see", "cannot see", "need some light",
+            "turn on lights", "bring some light", "illuminate", "room is dark",
+            "pitch black", "blind in here"
+        ],
+        "tools": ["turn_light_on"],
+    },
+    "paraphrase_temperature": {
+        "keywords": [
+            "how hot", "how hot is it", "how cold", "how cold is it", "hot outside",
+            "cold outside", "warm outside", "what's the weather", "current weather",
+            "tell me the weather", "chilly", "degree", "degrees"
+        ],
+        "tools": ["read_temperature"],
+    },
+    "paraphrase_door": {
+        "keywords": [
+            "let me in", "let us in", "open the door", "open door", "open front door",
+            "allow entry", "unlock entrance", "unlock the entrance", "open up"
+        ],
+        "tools": ["unlock_door"],
+    },
+    "paraphrase_alarm": {
+        "keywords": [
+            "make some noise", "make noise", "sound alarm", "ring buzzer",
+            "sound buzzer", "start the siren", "raise the alarm", "sound the alarm",
+            "play the buzzer"
+        ],
+        "tools": ["activate_alarm"],
+    },
+}
+
 
 def is_status_check(user_text: str) -> bool:
     """Detects whether user prompt is a status query / check rather than an actuation command."""
@@ -110,10 +146,13 @@ def compute_scope(
         default_scope = []
     intents = dict(policy.get("intents", {}))
 
-    # Merge Hinglish intents
+    # Merge Hinglish and Paraphrase intents
     for h_name, h_data in HINGLISH_INTENTS.items():
         if h_name not in intents:
             intents[h_name] = h_data
+    for p_name, p_data in PARAPHRASE_INTENTS.items():
+        if p_name not in intents:
+            intents[p_name] = p_data
 
     if not user_text or not isinstance(user_text, str):
         return set(default_scope), []
@@ -154,5 +193,6 @@ def compute_scope(
     # Fix A: Questions and status checks may use READ-ONLY tools only
     if is_status_check(user_text):
         scope = {t for t in scope if t not in MUTATING_TOOLS}
+        scope.add("read_device_status")
 
     return scope, matched_intents

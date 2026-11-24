@@ -81,6 +81,7 @@
     dom.privacyPopover = $("aura-stage-privacy-popover");
     dom.privacyClose = $("aura-stage-privacy-close");
     dom.spkBtn = $("aura-stage-spk");
+    dom.voiceSelect = $("aura-stage-voice-select");
     dom.historyBtn = $("aura-stage-history-btn");
     dom.backBtn = $("aura-back");
     dom.home = $("aura-stage-home");
@@ -341,8 +342,14 @@
     }
     dom.apCard.classList.add("as-on");
 
+    // Orderly flow: if a review hold is active, display ONLY the review hold card first
+    var reviewPending = pending.filter(function (it) {
+      return (it.kind === "message_review" || it.risk === "REVIEW" || it.tool === "Message needs a human check" || (!it.tool && !it.tool_name));
+    });
+    var itemsToDisplay = (reviewPending.length > 0) ? [reviewPending[0]] : pending;
+
     var currentIds = {};
-    pending.forEach(function (item) {
+    itemsToDisplay.forEach(function (item) {
       var rid = item.request_id;
       if (!rid) return;
       currentIds[rid] = true;
@@ -495,7 +502,15 @@
           isOn = rawVal;
         } else {
           var s = String(rawVal);
-          valText = s.charAt(0).toUpperCase() + s.slice(1);
+          if (k === "temperature" || k === "temp") {
+            s = s.replace(/%/g, "").trim();
+            if (!/°?C\b/i.test(s) && s !== "-" && s !== "--") {
+              s = s + " °C";
+            }
+            valText = s;
+          } else {
+            valText = s.charAt(0).toUpperCase() + s.slice(1);
+          }
           var lower = s.toLowerCase();
           if (k === "light" && (lower === "on" || lower === "true")) {
             isOn = true;
@@ -652,20 +667,78 @@
         btnAppeal.className = "btn secondary btn-sm";
         btnAppeal.textContent = "This was a mistake, ask an admin to review";
         btnAppeal.addEventListener("click", function () {
-          var reason = window.prompt("Explain why this was not an attack (optional):", "");
-          if (reason === null) return;
-          btnAppeal.disabled = true;
-          btnAppeal.textContent = "Submitting appeal...";
-          if (typeof AuraCore !== "undefined" && AuraCore.submitAppeal) {
-            AuraCore.submitAppeal(note.blockedText, reason)
-              .then(function () {
-                btnAppeal.textContent = "Appeal submitted to admin";
-              })
-              .catch(function () {
-                btnAppeal.disabled = false;
-                btnAppeal.textContent = "This was a mistake, ask an admin to review";
-              });
-          }
+          var existing = document.getElementById("aegis-appeal-modal");
+          if (existing) existing.remove();
+
+          var backdrop = document.createElement("div");
+          backdrop.id = "aegis-appeal-modal";
+          backdrop.className = "aegis-modal-backdrop";
+
+          var card = document.createElement("div");
+          card.className = "aegis-modal-card card";
+          card.setAttribute("role", "dialog");
+          card.setAttribute("aria-labelledby", "aegis-appeal-title");
+
+          var title = document.createElement("h3");
+          title.id = "aegis-appeal-title";
+          title.textContent = "Appeal Blocked Message";
+
+          var exp = document.createElement("p");
+          exp.textContent = "If you believe this message was blocked by mistake, explain why below. An administrator will review your request.";
+
+          var textarea = document.createElement("textarea");
+          textarea.className = "input";
+          textarea.placeholder = "Explain why this was not an attack (optional)...";
+          textarea.rows = 3;
+
+          var actions = document.createElement("div");
+          actions.className = "aegis-modal-actions";
+
+          var btnSend = document.createElement("button");
+          btnSend.type = "button";
+          btnSend.className = "btn btn-primary btn-sm";
+          btnSend.textContent = "Send Appeal";
+
+          var btnCancel = document.createElement("button");
+          btnCancel.type = "button";
+          btnCancel.className = "btn btn-secondary btn-sm";
+          btnCancel.textContent = "Cancel";
+
+          btnCancel.addEventListener("click", function () {
+            backdrop.remove();
+          });
+
+          btnSend.addEventListener("click", function () {
+            var reason = textarea.value.trim();
+            btnSend.disabled = true;
+            btnCancel.disabled = true;
+            btnSend.textContent = "Sending...";
+            if (typeof AuraCore !== "undefined" && AuraCore.submitAppeal) {
+              AuraCore.submitAppeal(note.blockedText, reason)
+                .then(function () {
+                  backdrop.remove();
+                  btnAppeal.disabled = true;
+                  btnAppeal.textContent = "Sent to the admin. You will see the result here.";
+                })
+                .catch(function () {
+                  btnSend.disabled = false;
+                  btnCancel.disabled = false;
+                  btnSend.textContent = "Send Appeal";
+                });
+            } else {
+              backdrop.remove();
+            }
+          });
+
+          actions.appendChild(btnSend);
+          actions.appendChild(btnCancel);
+          card.appendChild(title);
+          card.appendChild(exp);
+          card.appendChild(textarea);
+          card.appendChild(actions);
+          backdrop.appendChild(card);
+          document.body.appendChild(backdrop);
+          textarea.focus();
         });
         dom.footnote.replaceChildren(btnAppeal);
       } else {
@@ -1047,6 +1120,44 @@
         var cur = AuraCore.getState().speak;
         AuraCore.setSpeaker(!cur);
       });
+    }
+
+    if (dom.voiceSelect) {
+      function populateVoiceSelector() {
+        if (!dom.voiceSelect || typeof window === "undefined" || !window.speechSynthesis) return;
+        var voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return;
+
+        var saved = (typeof AuraVoice !== "undefined" && AuraVoice.getSavedVoiceName) ? AuraVoice.getSavedVoiceName() : null;
+        dom.voiceSelect.replaceChildren();
+
+        var defaultOpt = document.createElement("option");
+        defaultOpt.value = "";
+        defaultOpt.textContent = "Auto (Male priority)";
+        dom.voiceSelect.appendChild(defaultOpt);
+
+        voices.forEach(function (v) {
+          var opt = document.createElement("option");
+          opt.value = v.name;
+          var isMale = (typeof AuraVoice !== "undefined" && AuraVoice.KNOWN_MALE_REGEX) ? (AuraVoice.KNOWN_MALE_REGEX.test(v.name) || v.gender === "male") : false;
+          opt.textContent = v.name + (isMale ? " (Male)" : "");
+          if (saved && saved === v.name) {
+            opt.selected = true;
+          }
+          dom.voiceSelect.appendChild(opt);
+        });
+      }
+
+      populateVoiceSelector();
+      dom.voiceSelect.addEventListener("change", function () {
+        var chosen = dom.voiceSelect.value;
+        if (typeof AuraVoice !== "undefined" && AuraVoice.saveVoiceName) {
+          AuraVoice.saveVoiceName(chosen || null);
+        }
+      });
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = populateVoiceSelector;
+      }
     }
 
     if (dom.historyBtn) {

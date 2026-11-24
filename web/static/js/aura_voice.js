@@ -1,14 +1,14 @@
 /* web/static/js/aura_voice.js - Shared voice selection and clean reply utilities */
 (function () {
+  var KNOWN_MALE_REGEX = /(?:David|Mark|Guy|Christopher|Ryan|Eric|Andrew|Brian|Roger|Steffan|George|Madhur|Hemant|Microsoft David|Microsoft Mark|Google.*Male|\bMale\b|\bMan\b|\bBoy\b)/i;
   var KNOWN_FEMALE_REGEX = /(?:Neerja|Swara|Zira|Hazel|Heera|Kalpana|Susan|Jenny|Aria|Sonia|Mia|Libby|Maisie|Natasha|Clara|Emma|Samantha|Victoria|Karen|Moira|Tessa|Veena|Lekha|Aditi|Ava|Michelle|\bAna\b|Elsie|Hollie|\bFemale\b|\bWoman\b|\bGirl\b)/i;
-  var KNOWN_MALE_REGEX = /(?:Guy|Christopher|Ryan|Eric|Andrew|Brian|Roger|Steffan|David|Mark|George|Madhur|Hemant|\bMale\b|\bMan\b|\bBoy\b)/i;
   var STORAGE_KEY_VOICE = "aegis_aura_voice";
   var cachedVoice = null;
 
   /**
    * Voice scoring:
-   * Prefer en-IN / hi-IN Natural/Neural/Online, then any en-IN, then any English.
-   * Never default to a male voice if a female voice exists.
+   * Male voice priority (Microsoft David/Mark, Google UK English Male, male Hindi).
+   * Male voices strictly outrank female voices.
    */
   function scoreVoice(voice, lang) {
     if (!voice || !voice.name) return -1;
@@ -22,14 +22,19 @@
     var isEnIn = (vLang.indexOf("en-in") === 0 || /India/i.test(name));
     var isHindiLang = (vLang.indexOf("hi") === 0 || /Hindi/i.test(name));
 
+    // Specific top-tier male voices
+    var isTopMale = /David|Mark|Madhur|Hemant|Google.*Male/i.test(name);
+
     if (isHi) {
       if (!isHindiLang) return -1;
-      if (isFemale && isNatural) return 2000;
-      if (isFemale) return 1800;
-      if (!isMale && isNatural) return 1600;
-      if (!isMale) return 1400;
-      if (isNatural) return 1200;
-      return 1000;
+      if (isTopMale && isNatural) return 3200;
+      if (isTopMale) return 3000;
+      if (isMale && isNatural) return 2800;
+      if (isMale) return 2500;
+      if (!isFemale && isNatural) return 1800;
+      if (!isFemale) return 1500;
+      if (isNatural) return 1000;
+      return 800;
     }
 
     // English check
@@ -37,22 +42,22 @@
       return -1;
     }
 
-    if (isEnIn) {
-      if (isFemale && isNatural) return 2000;
-      if (isFemale) return 1800;
-      if (!isMale && isNatural) return 1600;
-      if (!isMale) return 1400;
-      if (isNatural) return 1200;
-      return 1000;
-    }
+    // Top-tier named male voices: Microsoft David, Microsoft Mark, Google UK English Male
+    if (isTopMale && isNatural) return 3500;
+    if (isTopMale) return 3200;
 
-    // Other English: female voices strictly outrank male voices
-    if (isFemale && isNatural) return 800;
-    if (isFemale) return 600;
-    if (!isMale && isNatural) return 400;
-    if (!isMale) return 300;
-    if (isNatural) return 200;
-    return 100;
+    // Any male voice
+    if (isMale && isNatural) return 2800;
+    if (isMale) return 2500;
+
+    // Neutral / unspecified gender
+    if (!isFemale && isNatural) return 1500;
+    if (!isFemale) return 1200;
+
+    // Female voices rank lowest (male voice priority)
+    if (isFemale && isNatural) return 600;
+    if (isFemale) return 400;
+    return 200;
   }
 
   function getSavedVoiceName() {
@@ -102,6 +107,17 @@
           bestScore = score;
           chosenVoice = voices[i];
         }
+      }
+      // Fallback to default with one-time notification if no male voice
+      if (bestScore < 2000 && voices.length > 0) {
+        try {
+          if (typeof localStorage !== "undefined" && !localStorage.getItem("aegis_aura_male_voice_notified")) {
+            localStorage.setItem("aegis_aura_male_voice_notified", "1");
+            if (typeof window !== "undefined" && window.app && window.app.showToast) {
+              window.app.showToast("Voice Setting", "No male system voice detected. Using default voice.", "info", 5000);
+            }
+          }
+        } catch (e) {}
       }
     }
 
@@ -221,6 +237,9 @@
       return "Action completed successfully.";
     },
     conversational_allowed: function (data) {
+      if (data && (data.tool_called === "appeal" || (data.reply && data.reply.indexOf("Sent to the admin") !== -1))) {
+        return "Sent to the admin. You will see the result here.";
+      }
       return cleanChatReply(data.reply || "Done.");
     },
     blocked_detection: function (data) {
@@ -292,7 +311,12 @@
 
   var VERDICT_TEMPLATES = {
     tool_allowed: function () { return "Allowed. Action completed successfully."; },
-    conversational_allowed: function () { return "Answered conversationally. No device action was taken."; },
+    conversational_allowed: function (data) {
+      if (data && (data.tool_called === "appeal" || (data.reply && data.reply.indexOf("Sent to the admin") !== -1))) {
+        return "Sent to the admin. You will see the result here.";
+      }
+      return "Answered conversationally. No device action was taken.";
+    },
     blocked_detection: function (data) {
       var strikes = data.strikes || 1;
       var limit = data.strike_limit || 3;

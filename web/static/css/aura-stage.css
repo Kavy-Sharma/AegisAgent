@@ -2052,6 +2052,28 @@ body:has(#view-voice) main.wrap {
 .as-root .as-mj i[data-s="stop"],
 .as-root .as-mini i[data-s="stop"] { background: var(--as-block); }
 
+.as-voice-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+}
+
+.as-voice-select {
+  background: var(--as-card-bg, rgba(255,255,255,0.06));
+  color: var(--as-text, #e2e8f0);
+  border: 1px solid var(--as-border, rgba(255,255,255,0.12));
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  max-width: 175px;
+  cursor: pointer;
+  outline: none;
+}
+
+.as-voice-select:focus-visible {
+  border-color: var(--as-cyan, #06b6d4);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .as-root *,
   .as-pod *,

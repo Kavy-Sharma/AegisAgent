@@ -394,6 +394,19 @@
           alarmEl.textContent = "Alarm: " + (aOn ? "Sounding" : "Off");
           alarmEl.className = "hw-state-badge" + (aOn ? " is-bad" : "");
         }
+        var tempEl = document.getElementById("hw-state-temp");
+        if (tempEl) {
+          var tVal = st.device_state.temperature;
+          if (tVal !== undefined && tVal !== null) {
+            var tStr = String(tVal).replace(/%/g, "").trim();
+            if (!/°?C\b/i.test(tStr) && tStr !== "-" && tStr !== "--") {
+              tStr = tStr + " °C";
+            }
+            tempEl.textContent = "Temp: " + tStr;
+          } else {
+            tempEl.textContent = "Temp: --";
+          }
+        }
       } else {
         chips.classList.add("is-hidden");
       }

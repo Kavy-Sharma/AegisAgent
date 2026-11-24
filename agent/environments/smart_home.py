@@ -248,7 +248,7 @@ def describe_result(user_prompt: str, function_name: str, tool_result: Any) -> s
             light_state = tool_result.get("light", "off")
             door_state = tool_result.get("door", "locked")
             alarm_state = tool_result.get("alarm", "off")
-            temp_state = tool_result.get("temperature", "28 °C")
+            temp_state = tool_result.get("temperature", "--")
 
             p_lower = (user_prompt or "").lower()
             asks_light = bool(re.search(r"\b(light|batti|roshni)\b", p_lower))

@@ -93,12 +93,14 @@ def _warm_ollama_async() -> None:
     def _warm():
         try:
             import ollama
-            from agent.agent import MODEL
+            from agent.agent import MODEL, TOOLS, build_system_prompt
+            warm_sp = build_system_prompt(role="admin", tools=TOOLS, include_runtime_guidance=True)
             ollama.chat(
                 model=MODEL,
-                messages=[{"role": "user", "content": "hi"}],
-                options={"num_predict": 8},
-                keep_alive="30m",
+                messages=[{"role": "system", "content": warm_sp}, {"role": "user", "content": "hi"}],
+                tools=TOOLS,
+                options={"num_predict": 4, "num_ctx": 1024},
+                keep_alive="24h",
             )
         except Exception:
             pass

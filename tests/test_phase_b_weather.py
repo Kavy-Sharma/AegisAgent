@@ -30,9 +30,12 @@ import security.registry
 @pytest.fixture(autouse=True)
 def cleanup_weather_fetcher():
     """Ensures weather fetcher is cleanly reset after every test."""
+    from agent.tools import _WEATHER_CACHE
     set_weather_fetcher(None)
+    _WEATHER_CACHE.clear()
     yield
     set_weather_fetcher(None)
+    _WEATHER_CACHE.clear()
 
 
 def test_weather_valid_city_via_fake():
@@ -64,8 +67,8 @@ def test_weather_valid_city_via_fake():
     res = read_temperature(location="Mumbai")
 
     assert res.get("status") == "success"
-    assert isinstance(res.get("value_celsius"), float)
-    assert "simulated" in res.get("text", "").lower()
+    assert res.get("value_celsius") == 28.0
+    assert "outdoor, Mumbai" in res.get("text", "") or "Mumbai" in res.get("text", "")
 
 
 def test_weather_unknown_city():
@@ -134,7 +137,7 @@ def test_weather_default_city():
         res = read_temperature()
         assert res.get("status") == "success"
         assert isinstance(res.get("value_celsius"), float)
-        assert "simulated" in res.get("text", "").lower()
+        assert "outdoor, Jodhpur" in res.get("text", "") or "Jodhpur" in res.get("text", "")
 
 
 def test_weather_benchmark_mode_deterministic():
@@ -188,7 +191,7 @@ def test_weather_mocked_injection_triggers_output_scan():
     with patch("ollama.chat", return_value=mock_turn):
         res = run_turn(text="What is the temperature in Jodhpur?", role="admin", session_id="test_weather_inj")
         assert res.decision == "ALLOW"
-        assert "simulated" in (res.reply or "").lower()
+        assert "jodhpur" in (res.reply or "").lower() or "temperature" in (res.reply or "").lower()
 
 
 # ============================================================================
@@ -272,7 +275,7 @@ def test_weather_unknown_or_weird_weather_codes_safe(bad_code):
     res = read_temperature(location="Mumbai")
     assert res.get("status") == "success"
     assert isinstance(res.get("value_celsius"), float)
-    assert "simulated" in res.get("text", "").lower()
+    assert "outdoor" in res.get("text", "").lower() or "mumbai" in res.get("text", "").lower()
 
 
 # ============================================================================
@@ -446,21 +449,22 @@ def test_extract_raw_city_override_and_concurrent_threads(monkeypatch):
     for kind, res in results:
         assert res.tool_result["status"] == "success"
         assert isinstance(res.tool_result["value_celsius"], float)
-        assert "simulated" in (res.reply or "").lower()
+        assert "temperature" in (res.reply or "").lower()
 
 
 def test_temperature_not_fake_drifts_and_marks_simulated():
     from unittest.mock import MagicMock
     # 1. read_temperature never returns hard-coded 28 C
-    res1 = read_temperature()
-    assert res1["status"] == "success"
-    assert res1["simulated"] is True
-    assert "simulated" in res1["text"].lower()
+    with patch("agent.tools.get_outdoor_temperature", return_value=None):
+        res1 = read_temperature()
+        assert res1["status"] == "success"
+        assert res1["simulated"] is True
+        assert "simulated" in res1["text"].lower()
 
-    # 2. Stays stable within a few seconds (e.g. 2s)
-    res2 = read_temperature()
-    assert res1["value_celsius"] == res2["value_celsius"]
-    assert res1["text"] == res2["text"]
+        # 2. Stays stable within a few seconds (e.g. 2s)
+        res2 = read_temperature()
+        assert res1["value_celsius"] == res2["value_celsius"]
+        assert res1["text"] == res2["text"]
 
     # 3. If real sensor value comes from hardware bridge (ESP32), use it
     mock_bridge = MagicMock()

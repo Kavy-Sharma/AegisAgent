@@ -151,7 +151,7 @@
       light: false,
       door: "Locked",
       alarm: false,
-      temp: "28 °C"
+      temp: "--"
     },
     lastResult: null
   };

@@ -2622,97 +2622,14 @@ def api_appeal():
     role = session.get("role", "guest")
     session_id = session.get("console_session_id", "default")
 
-    pending_dir = _get_data_dir() / "approvals" / "pending"
-    pending_dir.mkdir(parents=True, exist_ok=True)
-    now_ts = time.time()
-    created_at_iso = datetime.now(timezone.utc).isoformat()
-    timeout_seconds = int(security.policy_loader.POLICY.get("approval", {}).get("timeout_seconds", 60))
-    expires_at_iso = datetime.fromtimestamp(now_ts + timeout_seconds, tz=timezone.utc).isoformat()
-
-    # Prevent duplicate appeal tickets for same user and original_text
-    for pf in pending_dir.glob("*.json"):
-        try:
-            data = json.loads(pf.read_text(encoding="utf-8"))
-            exp_iso = data.get("expires_at", "")
-            if exp_iso:
-                exp_dt = datetime.fromisoformat(exp_iso)
-                if exp_dt.timestamp() < now_ts:
-                    continue
-            if (data.get("kind") == "appeal" or data.get("risk") == "APPEAL") and data.get("user") == username and (data.get("original_text") == orig_text or data.get("args", {}).get("original_text") == orig_text):
-                data["explanation"] = explanation
-                if "args" in data and isinstance(data["args"], dict):
-                    data["args"]["explanation"] = explanation
-                data["reasons"] = [f"User '{username}' appealed blocked message: {explanation or 'No explanation provided'}"]
-                data["request_hash"] = security.approval.compute_request_hash(
-                    request_id=data["request_id"],
-                    tool="appeal",
-                    args=data["args"],
-                    risk="APPEAL",
-                    session_id=session_id,
-                    created_at=data.get("created_at", created_at_iso),
-                )
-                with open(pf, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2)
-                return jsonify({
-                    "status": "ok",
-                    "request_id": data["request_id"],
-                    "message": "Appeal updated. Administrator has been notified for review.",
-                    "updated": True,
-                })
-        except Exception:
-            pass
-
-    ticket_id = "appr_" + secrets.token_hex(12)
-
-    args = {
-        "original_text": orig_text,
-        "explanation": explanation,
-        "user": username,
-        "role": role,
-        "session_id": session_id,
-    }
-    req_hash = security.approval.compute_request_hash(
-        request_id=ticket_id,
-        tool="appeal",
-        args=args,
-        risk="APPEAL",
+    res = security.approval.submit_appeal_ticket(
+        username=username,
+        role=role,
         session_id=session_id,
-        created_at=created_at_iso,
+        orig_text=orig_text,
+        explanation=explanation,
     )
-    ticket_data = {
-        "request_id": ticket_id,
-        "kind": "appeal",
-        "tool": "appeal",
-        "user": username,
-        "role": role,
-        "original_text": orig_text,
-        "explanation": explanation,
-        "args": args,
-        "risk": "APPEAL",
-        "reasons": [f"User '{username}' appealed blocked message: {explanation or 'No explanation provided'}"],
-        "request_hash": req_hash,
-        "created_at": created_at_iso,
-        "expires_at": expires_at_iso,
-    }
-
-    pending_dir = _get_data_dir() / "approvals" / "pending"
-    pending_dir.mkdir(parents=True, exist_ok=True)
-    pending_file = pending_dir / f"{ticket_id}.json"
-    with open(pending_file, "w", encoding="utf-8") as f:
-        json.dump(ticket_data, f, indent=2)
-
-    security.logger.log_event("block_appeal_submitted", {
-        "request_id": ticket_id,
-        "user": username,
-        "original_text": orig_text,
-        "explanation": explanation,
-    })
-
-    return jsonify({
-        "status": "ok",
-        "request_id": ticket_id,
-        "message": "Appeal submitted to administrator for review.",
-    })
+    return jsonify(res)
 
 
 @api_bp.route("/quarantine/request_release", methods=["POST"])

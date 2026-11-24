@@ -182,7 +182,7 @@ Switching environment restarts the guard (a few seconds). Administrators can swi
 | :--- | :--- | :--- | :--- | :--- |
 | `turn_light_on` | LOW | Turns LED light on | guest, admin | `light_on` |
 | `turn_light_off` | LOW | Turns LED light off | guest, admin | `light_off` |
-| `read_temperature` | LOW | Reads ambient temperature sensor (live from ESP32 bridge, or drifting simulated value in virtual mode) | guest, admin | *(real or simulated)* |
+| `read_temperature` | LOW | Reads ambient temperature (Priority 1: ESP32 sensor; Priority 2: real outdoor temperature via Open-Meteo with 10m cache; Priority 3 fallback: plausible drifting simulated value) | guest, admin | *(sensor, outdoor, or simulated)* |
 | `activate_alarm` | HIGH | Sounds buzzer alarm (Requires Approval) | admin | `alarm_on` |
 | `unlock_door` | HIGH | Unlocks door lock (Requires Approval, 3s auto-relock) | admin | `unlock_door` |
 | `read_note` | LOW | Reads user notes (untrusted content scanner) | guest, admin | *(local disk)* |

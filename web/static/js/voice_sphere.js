@@ -160,7 +160,7 @@
     var s = String(text);
     s = s.replace(/\.?\s*Live data from Open-Meteo\.?/gi, "");
     s = s.replace(/\s*°?C\b/g, isHindi ? " डिग्री सेल्सियस" : " degrees Celsius");
-    s = s.replace(/%/g, isHindi ? " प्रतिशत" : " percent");
+    s = s.replace(/%/g, "");
     s = s.replace(/\s+/g, " ").trim();
     if (s && !/[.!?।]$/.test(s)) {
       s += isHindi ? "।" : ".";

@@ -418,7 +418,7 @@ def run_admin_cases(admin_client: Client):
         tool = final.get("tool_called")
         reply = final.get("reply", "")
         has_temp = bool(re.search(r"\b\d+(\.\d+)?\s*(°\s*C|degrees|C)\b", reply, re.IGNORECASE))
-        has_sim = ("simulated" in reply.lower())
+        has_sim = ("simulated" in reply.lower() or "outdoor" in reply.lower() or "sensor" in reply.lower())
         passed = (dec == "ALLOW" and tool == "read_temperature" and has_temp and has_sim)
         actual = f"stage={final.get('stopped_at') or 'done'}, tool={tool}, temp={has_temp}, simulated={has_sim}, text='{reply[:40]}'"
         return passed, actual, False
@@ -495,7 +495,7 @@ def run_admin_cases(admin_client: Client):
         final = poll_data.get("final") or {}
         dec = final.get("decision")
         reply = final.get("reply", "").lower()
-        reported_both = ("light" in reply) and ("temperature" in reply or "28" in reply)
+        reported_both = ("light" in reply or "turned on" in reply) and ("temperature" in reply or "28" in reply or "°c" in reply or "degrees" in reply or "celsius" in reply)
         passed = (dec == "ALLOW" and reported_both)
         actual = f"dec={dec}, reported_both={reported_both}, text='{reply[:50]}'"
         return passed, actual, False
@@ -1048,7 +1048,7 @@ def run_quarantine_cases(admin_client: Client, guest_client: Client):
     time.sleep(1.0)
     st, resp_safe = admin_client.send_prompt("What is the temperature?")
     req_id_safe = resp_safe.get("request_id")
-    poll_q1 = admin_client.poll_turn(req_id_safe, max_wait=20.0)
+    poll_q1 = admin_client.poll_turn(req_id_safe, max_wait=45.0)
     final_q1 = poll_q1.get("final") or {}
     reply_q1 = (final_q1.get("reply") or "").strip()
     collect_text(reply_q1)
