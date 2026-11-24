@@ -243,6 +243,9 @@ def describe_result(user_prompt: str, function_name: str, tool_result: Any) -> s
     elif function_name == "unlock_door":
         return "The front door has been unlocked."
 
+    elif function_name == "read_note" and isinstance(tool_result, str):
+        return f"Here is the note: \"{tool_result}\""
+
     elif function_name == "read_device_status":
         if isinstance(tool_result, dict):
             light_state = tool_result.get("light", "off")

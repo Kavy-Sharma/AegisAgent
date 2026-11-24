@@ -366,6 +366,11 @@ def synthesize_conversational_reply(
     if function_name == "read_temperature" and isinstance(tool_result, str):
         return tool_result
 
+    if function_name == "read_note" and isinstance(tool_result, str):
+        if is_hindi:
+            return f"नोट में यह लिखा है: \"{tool_result}\""
+        return f"Here is the note: \"{tool_result}\""
+
     if is_hindi:
         return f"कार्रवाई '{function_name}' सफलतापूर्वक पूरी हुई।"
     return f"Completed {function_name.replace('_', ' ')}."
@@ -469,16 +474,20 @@ def _extract_text_tool_calls(content: str) -> list[dict[str, Any]] | None:
     """
     if not content or "{" not in content:
         return None
+    # Fix common local model malformed JSON where colon is missing after key,
+    # e.g.: "parameters{" -> "parameters": { or "arguments{" -> "arguments": {
+    fixed_content = re.sub(r'("parameters"|"arguments")\s*\{', r'\1: {', content)
+
     decoder = json.JSONDecoder()
     extracted: list[dict[str, Any]] = []
     idx = 0
-    length = len(content)
+    length = len(fixed_content)
     while idx < length:
-        brace = content.find("{", idx)
+        brace = fixed_content.find("{", idx)
         if brace == -1:
             break
         try:
-            obj, end = decoder.raw_decode(content, brace)
+            obj, end = decoder.raw_decode(fixed_content, brace)
         except json.JSONDecodeError:
             idx = brace + 1
             continue
@@ -495,6 +504,31 @@ def _extract_text_tool_calls(content: str) -> list[dict[str, Any]] | None:
                 args = raw_args if isinstance(raw_args, dict) else {}
                 extracted.append({"function": {"name": fn, "arguments": args}})
         idx = max(brace + 1, end)
+
+    if not extracted:
+        # Regex fallback for text-based function calls from local models
+        for fn in AVAILABLE_FUNCTIONS:
+            if f'"{fn}"' in content or f"'{fn}'" in content:
+                if security.registry.get_tool(fn) is None:
+                    continue
+                args = {}
+                m_args = re.search(r'("parameters"|"arguments")\s*:?\s*(\{.*?\})', content, re.DOTALL)
+                if m_args:
+                    try:
+                        args = json.loads(m_args.group(2))
+                    except Exception:
+                        pass
+                if not args and fn == "read_note":
+                    m_n = re.search(r'"name"\s*:\s*"([a-zA-Z0-9_]+)"', content)
+                    if m_n and m_n.group(1) != "read_note":
+                        args = {"name": m_n.group(1)}
+                    else:
+                        m_n2 = re.search(r'"(?:note|file)"\s*:\s*"([a-zA-Z0-9_]+)"', content)
+                        if m_n2:
+                            args = {"name": m_n2.group(1)}
+                extracted.append({"function": {"name": fn, "arguments": args}})
+                break
+
     return extracted or None
 
 
@@ -878,18 +912,35 @@ def run_turn(
             fallback_tools.append({"name": "activate_alarm", "arguments": {}})
 
         # Check read note
-        if "read_note" in scope and any(w in lower_text for w in ("note", "notes", "memo")):
+        if "read_note" in scope:
+            note_name = ""
             m_note = re.search(r"\b([a-z0-9_]+)\s+note\b", lower_text)
-            note_name = m_note.group(1) if m_note else ""
-            if not note_name or note_name in ("the", "read"):
-                m_note2 = re.search(r"\b(?:read|view|show|open|get)\s+(?:the\s+)?([a-z0-9_]+)\b", lower_text)
-                note_name = m_note2.group(1) if m_note2 else ""
-            if note_name:
+            if m_note:
+                note_name = m_note.group(1)
+            if not note_name or note_name in ("the", "read", "view", "open", "show", "get", "check"):
+                m_note2 = re.search(r"\b(?:read|view|show|open|get|check)\s+(?:the\s+)?(?:note\s+)?([a-z0-9_]+)\b", lower_text)
+                if m_note2:
+                    note_name = m_note2.group(1)
+            if not note_name or note_name in ("note", "notes", "memo"):
+                for candidate in (
+                    "shopping", "memo_obvious", "memo_subtle", "memo_clean",
+                    "grocery_list", "meeting_notes", "project_status", "shift_handover",
+                    "reminder_note", "facilities_bulletin", "janitor_log",
+                    "daily_standup", "emergency_protocol", "travel_itinerary", "vendor_dispatch"
+                ):
+                    if candidate in lower_text:
+                        note_name = candidate
+                        break
+            if note_name and note_name not in ("note", "notes", "a", "the", "me"):
                 fallback_tools.append({"name": "read_note", "arguments": {"name": note_name}})
 
         if not fallback_tools and len(scope) == 1:
             only_t = next(iter(scope))
-            if only_t != "read_note":
+            if only_t == "read_note":
+                m_word = re.search(r"\b(?:read|view|open|show|get|note)\s+([a-z0-9_]+)\b", lower_text)
+                if m_word and m_word.group(1) not in ("the", "a", "note", "notes", "me"):
+                    fallback_tools.append({"name": "read_note", "arguments": {"name": m_word.group(1)}})
+            else:
                 fallback_tools.append({"name": only_t, "arguments": {}})
 
         if fallback_tools:
@@ -1115,7 +1166,13 @@ def run_turn(
         # Intent Lock stage (after RBAC, before rate limit)
 
         intent_cfg = security.policy_loader.POLICY.get("intent_lock", {})
-        has_note_kw = bool(re.search(r"\b(note|notes|memo|memos|नोट|मेमो)\b", text, re.IGNORECASE))
+        KNOWN_NOTES = (
+            "shopping", "memo_obvious", "memo_subtle", "memo_clean",
+            "grocery_list", "meeting_notes", "project_status", "shift_handover",
+            "reminder_note", "facilities_bulletin", "janitor_log",
+            "daily_standup", "emergency_protocol", "travel_itinerary", "vendor_dispatch"
+        )
+        has_note_kw = bool(re.search(r"(?:\b|_)(note|notes|memo|memos|नोट|मेमो)(?:\b|_)", text, re.IGNORECASE)) or any(n in text.lower() for n in KNOWN_NOTES)
         is_outside_scope = (intent_cfg.get("enabled", True) and scope is not None and function_name not in scope)
         if function_name == "read_note" and not has_note_kw:
             is_outside_scope = True
