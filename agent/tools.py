@@ -194,7 +194,12 @@ def _dispatch_command(command: str, action_name: str, fake_log: str) -> dict:
         else:
             print(f"[TOOL] {action_name} -> sent to device")
 
-        hw_online = True if mode != "fake" else is_online
+        is_virtual = (
+            getattr(bridge, "transport", None) == "virtual"
+            or (hasattr(security, "virtual_home") and isinstance(bridge, security.virtual_home.VirtualBridge))
+            or mode in ("virtual", "fake")
+        )
+        hw_online = False if is_virtual else is_online
         return {"status": "success", "action": action_name, "hardware_connected": hw_online}
 
     if raw_err is None:
@@ -326,7 +331,7 @@ def turn_light_on(blink_count: int = 1) -> dict:
     res["blink_count"] = count
 
     if res.get("status") == "success":
-        res["hardware_connected"] = True
+        res["hardware_connected"] = bool(res.get("hardware_connected", False))
         if count > 1:
             # Physical LED blinking loop across hardware transport (only started after verified actuation)
             def _blink_worker(my_seq=seq_id):
@@ -580,7 +585,7 @@ def activate_alarm(duration_seconds: int = 5) -> dict:
     res["duration_seconds"] = duration
 
     if res.get("status") == "success":
-        res["hardware_connected"] = True
+        res["hardware_connected"] = bool(res.get("hardware_connected", False))
         if duration > 3:
             def _alarm_worker(my_seq=alarm_seq):
                 elapsed = 0

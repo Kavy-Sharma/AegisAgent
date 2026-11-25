@@ -391,10 +391,22 @@ def _derive_hardware_state(device_dict: dict | None = None) -> tuple[str, str]:
         else:
             online = bool(raw_online)
         if st in ("serial", "usb", "usb_serial"):
+            try:
+                usb_attached = bool(security.hardware.find_usb_serial_ports())
+            except Exception:
+                usb_attached = False
+            if not usb_attached:
+                return ("virtual", "virtual")
             return ("usb", "connected" if online else "unreachable")
         if st == "mqtt":
-            broker_conn = bool(d_data.get("broker_connected", online))
-            return ("mqtt", "connected" if (online and broker_conn) else "unreachable")
+            broker_conn = bool(d_data.get("broker_connected", False))
+            dev_online = bool(d_data.get("device_online", False))
+            if broker_conn and dev_online:
+                return ("mqtt", "connected")
+            hw_mode_policy = security.policy_loader.POLICY.get("hardware", {}).get("mode", "auto")
+            if hw_mode_policy == "auto":
+                return ("virtual", "virtual")
+            return ("mqtt", "unreachable")
         if st == "fake":
             try:
                 fake_online = bool(bridge.is_device_online()) if bridge is not None else online
@@ -3155,11 +3167,39 @@ def api_hardware_mode():
         return jsonify({"error": "Field 'mode' must be 'virtual' or 'auto'"}), 400
 
     health = security.health.get_system_health()
-    if not bool(health.get("worker", {}).get("alive", False)):
+    worker_alive = bool(health.get("worker", {}).get("alive", False))
+    if not worker_alive and target_mode != "virtual":
         return jsonify({
             "ok": False,
             "error": "Hardware gateway worker is offline. Start worker to switch hardware mode.",
         }), 503
+
+    if target_mode == "virtual":
+        try:
+            from security.virtual_home import VirtualBridge
+            vb = VirtualBridge()
+            security.hardware.set_bridge(vb)
+            status_file = _get_data_dir() / "device_status.json"
+            now_iso = datetime.now(timezone.utc).isoformat()
+            current = {
+                "online": True,
+                "device_online": True,
+                "broker_connected": False,
+                "transport": "virtual",
+                "port": "virtual",
+                "description": "Virtual Home (simulation)",
+                "device_id": "virtual-home",
+                "timestamp": time.time(),
+                "last_seen": now_iso,
+                "since": now_iso,
+                "simulated": True,
+            }
+            tmp_file = status_file.with_name(f"device_status.tmp.{secrets.token_hex(4)}")
+            with open(tmp_file, "w", encoding="utf-8") as f:
+                json.dump(current, f, indent=2)
+            os.replace(tmp_file, status_file)
+        except Exception:
+            pass
 
     req_id = "req_" + secrets.token_hex(12)
     payload = {
@@ -3207,6 +3247,17 @@ def api_hardware_mode():
             time.sleep(0.05)
 
         if not final_res:
+            if target_mode == "virtual":
+                return jsonify({
+                    "ok": True,
+                    "mode": "virtual",
+                    "hardware_mode": "virtual",
+                    "hardware_status": "virtual",
+                    "simulated": True,
+                    "online": True,
+                    "port": "virtual",
+                    "device_state": _read_virtual_home_state(),
+                })
             return jsonify({"ok": False, "error": "Hardware worker did not respond in time"}), 504
         if final_res.get("decision") != "ALLOW":
             return jsonify({"ok": False, "error": final_res.get("error") or "Switch rejected"}), 400

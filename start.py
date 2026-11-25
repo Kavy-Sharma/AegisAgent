@@ -277,10 +277,22 @@ def main():
                 runtime_procs = _start_runtime_children(active_env, web_url, open_browser=False)
                 continue
 
-            for name, p in runtime_procs:
+            for i, (name, p) in enumerate(runtime_procs):
                 ret = p.poll()
                 if ret is not None:
-                    print(f"[WARN] Service '{name}' exited with code {ret}")
+                    print(f"[WARN] Service '{name}' exited with code {ret}. Auto-restarting...")
+                    if name == "worker":
+                        new_p = subprocess.Popen(
+                            [sys.executable, "-m", "agent.worker"],
+                            env={**os.environ, "AEGIS_ENV": active_env},
+                        )
+                        runtime_procs[i] = (name, new_p)
+                    elif name == "web":
+                        new_p = subprocess.Popen(
+                            [sys.executable, "-m", "web.server"],
+                            env={**os.environ, "AEGIS_ENV": active_env},
+                        )
+                        runtime_procs[i] = (name, new_p)
             time.sleep(0.3)
     except KeyboardInterrupt:
         print("\n\n[SHUTDOWN] Terminating child services...")
