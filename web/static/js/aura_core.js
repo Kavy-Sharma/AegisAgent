@@ -205,6 +205,7 @@
         totalMs: S.totalMs,
         home: S.home,
         pending: S.pending,
+        note: S.note,
         ts: Date.now()
       };
       sessionStorage.setItem("aegis_aura_session", JSON.stringify(data));
@@ -232,6 +233,7 @@
       if (data.verdict) S.verdict = data.verdict;
       if (typeof data.totalMs === "number") S.totalMs = data.totalMs;
       if (data.home && typeof data.home === "object") Object.assign(S.home, data.home);
+      if (data.note) S.note = data.note;
       if (Array.isArray(data.pending)) {
         S.pending = data.pending.filter(function (item) {
           return !decidedRequests[item.request_id];
@@ -289,7 +291,14 @@
       verdict: S.verdict,
       totalMs: S.totalMs,
       gates: S.gates.map(function (g) { return { state: g.state, ms: g.ms }; }),
-      note: S.note ? { strikes: S.note.strikes, strikeLimit: S.note.strikeLimit, text: S.note.text } : null,
+      note: S.note ? {
+        strikes: S.note.strikes,
+        strikeLimit: S.note.strikeLimit,
+        text: S.note.text,
+        canAppeal: Boolean(S.note.canAppeal),
+        blockedText: S.note.blockedText || "",
+        canRequestRelease: Boolean(S.note.canRequestRelease)
+      } : null,
       locked: S.locked,
       badge: S.badge,
       pending: S.pending.map(function (p) {

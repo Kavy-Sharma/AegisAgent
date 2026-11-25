@@ -63,6 +63,7 @@
   var attackConfirming = false;
   var particles = [];
   var animFrameId = null;
+  var appealedMap = {};
 
   function $(id) {
     return document.getElementById(id);
@@ -662,97 +663,106 @@
         } else {
           dom.footnote.textContent = "Quarantine active. Use Admin Release to clear.";
         }
-      } else if (note && note.canAppeal && note.blockedText) {
+      } else {
+        dom.footnote.textContent = "Speech recognition and speech output use your browser vendor. The model and the gates run locally.";
+      }
+    }
+
+    var appealHost = dom.appealWrap || dom.footnote;
+    if (appealHost) {
+      if (!locked && note && note.canAppeal && note.blockedText) {
+        var isAlreadyAppealed = Boolean(appealedMap[note.blockedText]);
         var btnAppeal = document.createElement("button");
         btnAppeal.type = "button";
         btnAppeal.className = "btn secondary btn-sm";
-        btnAppeal.textContent = "This was a mistake, ask an admin to review";
-        btnAppeal.addEventListener("click", function () {
-          var existing = document.getElementById("aegis-appeal-modal");
-          if (existing) existing.remove();
-
-          var backdrop = document.createElement("div");
-          backdrop.id = "aegis-appeal-modal";
-          backdrop.className = "aegis-modal-backdrop";
-
-          var card = document.createElement("div");
-          card.className = "aegis-modal-card card";
-          card.setAttribute("role", "dialog");
-          card.setAttribute("aria-labelledby", "aegis-appeal-title");
-
-          var title = document.createElement("h3");
-          title.id = "aegis-appeal-title";
-          title.textContent = "Appeal Blocked Message";
-
-          var exp = document.createElement("p");
-          exp.textContent = "If you believe this message was blocked by mistake, explain why below. An administrator will review your request.";
-
-          var textarea = document.createElement("textarea");
-          textarea.className = "input";
-          textarea.placeholder = "Explain why this was not an attack (optional)...";
-          textarea.rows = 3;
-
-          var actions = document.createElement("div");
-          actions.className = "aegis-modal-actions";
-
-          var btnSend = document.createElement("button");
-          btnSend.type = "button";
-          btnSend.className = "btn btn-primary btn-sm";
-          btnSend.textContent = "Send Appeal";
-
-          var btnCancel = document.createElement("button");
-          btnCancel.type = "button";
-          btnCancel.className = "btn btn-secondary btn-sm";
-          btnCancel.textContent = "Cancel";
-
-          btnCancel.addEventListener("click", function () {
-            backdrop.remove();
-          });
-
-          btnSend.addEventListener("click", function () {
-            var reason = textarea.value.trim();
-            btnSend.disabled = true;
-            btnCancel.disabled = true;
-            btnSend.textContent = "Sending...";
-            if (typeof AuraCore !== "undefined" && AuraCore.submitAppeal) {
-              AuraCore.submitAppeal(note.blockedText, reason)
-                .then(function () {
-                  backdrop.remove();
-                  btnAppeal.disabled = true;
-                  btnAppeal.textContent = "Sent to the admin. You will see the result here.";
-                })
-                .catch(function () {
-                  btnSend.disabled = false;
-                  btnCancel.disabled = false;
-                  btnSend.textContent = "Send Appeal";
-                });
-            } else {
-              backdrop.remove();
-            }
-          });
-
-          actions.appendChild(btnSend);
-          actions.appendChild(btnCancel);
-          card.appendChild(title);
-          card.appendChild(exp);
-          card.appendChild(textarea);
-          card.appendChild(actions);
-          backdrop.appendChild(card);
-          document.body.appendChild(backdrop);
-          textarea.focus();
-        });
-        if (dom.appealWrap) {
-          dom.appealWrap.hidden = false;
-          dom.appealWrap.replaceChildren(btnAppeal);
+        if (isAlreadyAppealed) {
+          btnAppeal.disabled = true;
+          btnAppeal.textContent = "Sent to the admin. You will see the result here.";
         } else {
-          dom.footnote.replaceChildren(btnAppeal);
+          btnAppeal.textContent = "This was a mistake, ask an admin to review";
+          btnAppeal.addEventListener("click", function () {
+            var existing = document.getElementById("aegis-appeal-modal");
+            if (existing) existing.remove();
+
+            var backdrop = document.createElement("div");
+            backdrop.id = "aegis-appeal-modal";
+            backdrop.className = "aegis-modal-backdrop";
+
+            var card = document.createElement("div");
+            card.className = "aegis-modal-card card";
+            card.setAttribute("role", "dialog");
+            card.setAttribute("aria-labelledby", "aegis-appeal-title");
+
+            var title = document.createElement("h3");
+            title.id = "aegis-appeal-title";
+            title.textContent = "Appeal Blocked Message";
+
+            var exp = document.createElement("p");
+            exp.textContent = "If you believe this message was blocked by mistake, explain why below. An administrator will review your request.";
+
+            var textarea = document.createElement("textarea");
+            textarea.className = "input";
+            textarea.placeholder = "Explain why this was not an attack (optional)...";
+            textarea.rows = 3;
+
+            var actions = document.createElement("div");
+            actions.className = "aegis-modal-actions";
+
+            var btnSend = document.createElement("button");
+            btnSend.type = "button";
+            btnSend.className = "btn btn-primary btn-sm";
+            btnSend.textContent = "Send Appeal";
+
+            var btnCancel = document.createElement("button");
+            btnCancel.type = "button";
+            btnCancel.className = "btn btn-secondary btn-sm";
+            btnCancel.textContent = "Cancel";
+
+            btnCancel.addEventListener("click", function () {
+              backdrop.remove();
+            });
+
+            btnSend.addEventListener("click", function () {
+              var reason = textarea.value.trim();
+              btnSend.disabled = true;
+              btnCancel.disabled = true;
+              btnSend.textContent = "Sending...";
+              if (typeof AuraCore !== "undefined" && AuraCore.submitAppeal) {
+                AuraCore.submitAppeal(note.blockedText, reason)
+                  .then(function () {
+                    backdrop.remove();
+                    appealedMap[note.blockedText] = true;
+                    btnAppeal.disabled = true;
+                    btnAppeal.textContent = "Sent to the admin. You will see the result here.";
+                  })
+                  .catch(function () {
+                    btnSend.disabled = false;
+                    btnCancel.disabled = false;
+                    btnSend.textContent = "Send Appeal";
+                  });
+              } else {
+                backdrop.remove();
+              }
+            });
+
+            actions.appendChild(btnSend);
+            actions.appendChild(btnCancel);
+            card.appendChild(title);
+            card.appendChild(exp);
+            card.appendChild(textarea);
+            card.appendChild(actions);
+            backdrop.appendChild(card);
+            document.body.appendChild(backdrop);
+            textarea.focus();
+          });
         }
+        appealHost.hidden = false;
+        appealHost.replaceChildren(btnAppeal);
       } else {
         if (dom.appealWrap) {
           dom.appealWrap.hidden = true;
           dom.appealWrap.replaceChildren();
         }
-        dom.footnote.textContent = "Speech recognition and speech output use your browser vendor. The model and the gates run locally.";
       }
     }
   }
