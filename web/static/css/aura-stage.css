@@ -1030,6 +1030,16 @@ body:has(#view-voice) main.wrap {
   display: none !important;
 }
 
+.as-root .as-appeal-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 6px 0 10px;
+}
+.as-root .as-appeal-wrap[hidden] {
+  display: none !important;
+}
+
 .as-root .as-locked-row {
   display: flex;
   align-items: center;

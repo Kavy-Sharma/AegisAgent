@@ -100,6 +100,7 @@
     dom.jr = $("aura-stage-jr");
     dom.tot = $("aura-stage-tot");
     dom.vd = $("aura-stage-vd");
+    dom.appealWrap = $("aura-stage-appeal-wrap");
     dom.mini = $("aura-stage-mini");
     dom.deck = $("aura-stage-deck");
     dom.lockedRow = $("aura-stage-locked");
@@ -740,8 +741,17 @@
           document.body.appendChild(backdrop);
           textarea.focus();
         });
-        dom.footnote.replaceChildren(btnAppeal);
+        if (dom.appealWrap) {
+          dom.appealWrap.hidden = false;
+          dom.appealWrap.replaceChildren(btnAppeal);
+        } else {
+          dom.footnote.replaceChildren(btnAppeal);
+        }
       } else {
+        if (dom.appealWrap) {
+          dom.appealWrap.hidden = true;
+          dom.appealWrap.replaceChildren();
+        }
         dom.footnote.textContent = "Speech recognition and speech output use your browser vendor. The model and the gates run locally.";
       }
     }

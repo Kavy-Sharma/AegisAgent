@@ -259,14 +259,23 @@
           clearInterval(cardCountdown);
           cardCountdown = null;
         }
+        if (card && card.parentNode) {
+          card.parentNode.removeChild(card);
+        }
       },
       finishExternal: function (ok) {
         finish(ok, false, true);
       },
-      updateFromFinal: function (finalDec, isNotDone, finalText) {
+      updateFromFinal: function (finalDec, isNotDone, finalText, stopGateIdx) {
         if (cardCountdown) {
           clearInterval(cardCountdown);
           cardCountdown = null;
+        }
+        if (typeof stopGateIdx === "number" && stopGateIdx !== 6 && stopGateIdx !== 0 && finalDec !== "ALLOW") {
+          if (card && card.parentNode) {
+            card.parentNode.removeChild(card);
+          }
+          return;
         }
         if (done && finalDec === "ALLOW" && !isNotDone) return;
         done = true;
@@ -609,8 +618,8 @@
             }
           });
 
-          var needsPendingCheck = (!final && (activeStage === "approval" || pollRes.active_gate === 6 || pendingSteps.length > 0 || pendingItems.length === 0));
-          if (needsPendingCheck) {
+          var isWaitingForApproval = (!final && (activeStage === "approval" || activeStage === "wait" || pollRes.active_gate === 6 || pendingSteps.length > 0));
+          if (isWaitingForApproval) {
             if (typeof api !== "undefined" && api.get) {
               try {
                 var pendingRes = await api.get("/api/approvals/pending");
@@ -618,6 +627,14 @@
                   pendingRes.pending.forEach(function (item) {
                     var appId = item.request_id;
                     if (appId) {
+                      // Do not render appeal tickets as inline tool approval cards in user chat
+                      if (item.kind === "appeal" || item.risk === "APPEAL") return;
+                      // Must belong to this request
+                      var belongs = (appId === reqId || (item.args && item.args.request_id === reqId) || pendingSteps.some(function (ps) {
+                        return ps.detail && ps.detail.request_id === appId;
+                      }));
+                      if (!belongs) return;
+
                       var isRev = (item.kind === "message_review" || item.risk === "REVIEW" || item.tool === "Message needs a human check" || (!item.tool && !item.tool_name));
                       var existing = null;
                       for (var pi = 0; pi < pendingItems.length; pi++) {
@@ -843,7 +860,7 @@
 
             Object.keys(activeApprovalCards).forEach(function (key) {
               if (activeApprovalCards[key] && typeof activeApprovalCards[key].updateFromFinal === "function") {
-                activeApprovalCards[key].updateFromFinal(dec, isNotDone, say);
+                activeApprovalCards[key].updateFromFinal(dec, isNotDone, say, stopIdx);
               }
             });
             activeApprovalCards = {};

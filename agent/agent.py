@@ -852,6 +852,7 @@ def run_turn(
         "daily_standup", "emergency_protocol", "travel_itinerary", "vendor_dispatch"
     ))
     has_temp_kw = bool(re.search(r"\b(temp|temperature|tapman|taapman|weather|hot|cold|chilly|warm|degree|degrees|mausam)\b", lower_t))
+    has_status_kw = bool(re.search(r"\b(status|state|device|devices|home|halat)\b", lower_t))
 
     try:
         pred_limit = 24 if scope else 36
@@ -860,6 +861,7 @@ def run_turn(
             if t["function"]["name"] in scope
             and (t["function"]["name"] != "read_note" or has_note_kw)
             and (t["function"]["name"] != "read_temperature" or has_temp_kw)
+            and (t["function"]["name"] != "read_device_status" or has_status_kw)
         ] if scope else None
         chat_kwargs = {
             "model": MODEL,
