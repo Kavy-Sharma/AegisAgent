@@ -268,7 +268,7 @@
           clearInterval(cardCountdown);
           cardCountdown = null;
         }
-        if (done) return;
+        if (done && finalDec === "ALLOW" && !isNotDone) return;
         done = true;
         clear(card);
         if (finalDec === "ALLOW" && !isNotDone) {
