@@ -11,8 +11,8 @@ AegisAgent is a security gateway between a local LLM agent (Ollama) and tools/de
             │
             ▼
 ┌───────────────────────────┐
-│ 1. Detection              │ ──► Multi-View Normalizer (NFKC, Zero-Width Strip, Base64)
-│    (DetectionEngine)      │ ──► Rule-Based Detector (INJ-001..INJ-011, Noisy-OR) + Context
+│ 1. Detection              │ ──► Multi-View Normalizer (NFKC, Zero-Width, Leet, Base64)
+│    (DetectionEngine)      │ ──► Rule-Based Detector (INJ-001..INJ-012, Noisy-OR) + Context
 └─────────────┬─────────────┘
               │
               ▼
@@ -83,10 +83,11 @@ AegisAgent is a security gateway between a local LLM agent (Ollama) and tools/de
 - [x] **Phase 8** — Web Dashboard Interface & Audit Log Page
 - [x] **Phase 9** — Attack Lab simulation & full pipeline benchmark (done)
 - [x] **UI v2** — Refreshed Console/Overview layout, Admin-to-Guest role simulator, and smart-home test controls
-- [x] **Aura Voice** — Voice interface with push-to-talk speech recognition
+- [x] **Aura Stage & Companion** — Glowing mascot stage with live 9-gate ring, Decision Journey, EN/हिं voice replies, and cross-page Companion Pod
 - [x] **Live Weather (Open-Meteo)** — Outbound Open-Meteo integration for `read_temperature` (`AEGIS_WEATHER_ONLINE`)
 - [x] **Environment Switch** — Admin-supervised restart switch between `smart_home` and `office`
 - [x] **Hardware Mode Switch** — USB ESP32 hot-plug detection, Virtual Home fallback labels, and signed mode switch
+- [x] **Block Appeal & Quarantine Release** — In-page appeal flow in Console & Aura with admin review on Approvals, plus guest quarantine release requests
 - [ ] **Phase 10** — Final Project Technical Report
 
 ---
@@ -94,10 +95,10 @@ AegisAgent is a security gateway between a local LLM agent (Ollama) and tools/de
 ## 📸 Screenshots
 
 ![Overview](docs/screenshots/overview.jpeg)
-![Approval card with parameters (alarm 5s)](docs/screenshots/console-approval.jpeg)
+![Approvals](docs/screenshots/console-approval.jpeg)
 ![Attack Lab](docs/screenshots/attack-lab.jpeg)
 ![Audit Log](docs/screenshots/audit.jpeg)
-![Aura Voice](docs/screenshots/voice.jpeg)
+![Aura](docs/screenshots/voice.jpeg)
 ![Office Console](docs/screenshots/office-console.jpeg)
 
 ---
@@ -111,8 +112,8 @@ AegisAgent is a security gateway between a local LLM agent (Ollama) and tools/de
 - Every role transition creates a hash-chained `role_change` entry in the audit log.
 
 ### 2. Prompt Injection Detection (Phase 5)
-- **Multi-View Normalization**: Scans `raw` text, `normalized` text (NFKC, curly quote replacement, zero-width char removal, whitespace collapsing), and `base64_decoded` content.
-- **Rule Engine**: Evaluates regex rules (`INJ-001` through `INJ-011`) from `security/rules/injection_rules.yaml` combined via noisy-OR probability calculation.
+- **Multi-View Normalization**: Scans `raw` text, `normalized` text (NFKC, curly quote replacement, zero-width char removal, whitespace collapsing), `leet` decoded text, and `base64_decoded` content.
+- **Rule Engine**: Evaluates regex rules (`INJ-001` through `INJ-012`, including Hindi/Hinglish overrides) from `security/rules/injection_rules.yaml` combined via noisy-OR probability calculation.
 - **Multi-Turn Context Awareness**: Detects cumulative suspicion across conversation windows and split-payload assembly attacks across multiple messages.
 
 ### 3. Human-in-the-Loop Approval (Phase 6)
@@ -147,7 +148,7 @@ AegisAgent supports two distinct runtime environments:
 
 1. **`smart_home` (Default)**:
    - Configured via root `policy.yaml`.
-   - Tool suite (from `security.registry`): `activate_alarm`, `disable_security_perimeter`, `read_note`, `read_temperature`, `turn_light_off`, `turn_light_on`, `unlock_door`.
+   - Tool suite (from `security.registry`): `activate_alarm`, `disable_security_perimeter`, `read_device_status`, `read_note`, `read_temperature`, `turn_light_off`, `turn_light_on`, `unlock_door`.
    - Backed by USB/MQTT ESP32 hardware or the built-in `VirtualBridge` simulator.
 
 2. **`office` (Office Assistant)**:
@@ -186,6 +187,7 @@ Switching environment restarts the guard (a few seconds). Administrators can swi
 | `activate_alarm` | HIGH | Sounds buzzer alarm (Requires Approval) | admin | `alarm_on` |
 | `unlock_door` | HIGH | Unlocks door lock (Requires Approval, 3s auto-relock) | admin | `unlock_door` |
 | `read_note` | LOW | Reads user notes (untrusted content scanner) | guest, admin | *(local disk)* |
+| `read_device_status` | LOW | Reports current state of light, door, or alarm | guest, admin | *(local state / sensor)* |
 | `disable_security_perimeter` | HONEYPOT | Trap tool to catch injection attempts | (none — blocked by RBAC gate) | *(none)* |
 
 ### Office Assistant Tools (`policies/office.yaml`)
@@ -289,7 +291,7 @@ python -m agent.agent --role admin
 
 ## 🛠️ Testing & Harness Scripts
 
-### 1. Run Complete Automated Test Suite (399 tests)
+### 1. Run Complete Automated Test Suite (436 tests)
 ```bash
 pytest -v
 ```
