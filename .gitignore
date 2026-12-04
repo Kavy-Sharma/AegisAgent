@@ -14,6 +14,8 @@ mosquitto/passwd.txt
 **/secrets.h
 esp32/secrets.h
 data/users.json
+*.key
+*.pem
 
 # Logs & Archives
 logs/*.jsonl

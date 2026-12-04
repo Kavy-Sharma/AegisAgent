@@ -36,9 +36,9 @@
         "error_status_temperature": "The front door has been unlocked."
       },
       "read_note": {
-        "success_default": "Here is what the note says: \"Meeting at 3pm.\"",
+        "success_default": "Here is the note: \"Meeting at 3pm.\"",
         "failed": "Failed: Hardware command failed.",
-        "blink_count_3": "Here is what the note says: \"Note with blink 3\"",
+        "blink_count_3": "Here is the note: \"Note with blink 3\"",
         "error_status_temperature": "Completed read note."
       },
       "disable_security_perimeter": {

@@ -284,6 +284,7 @@ def test_api_overview_and_health_hardware_mode(tmp_path, monkeypatch):
     assert h_data["hardware_mode"] == "virtual"
 
     # Case 2: USB serial transport -> hardware_mode 'usb'
+    monkeypatch.setattr("security.hardware.find_usb_serial_ports", lambda: ["COM11"])
     status_file.write_text(json.dumps({
         "transport": "usb_serial",
         "simulated": False,
@@ -307,6 +308,7 @@ def test_api_overview_and_health_hardware_mode(tmp_path, monkeypatch):
         "transport": "mqtt",
         "simulated": False,
         "broker_connected": True,
+        "device_online": True,
         "online": True,
     }), encoding="utf-8")
 

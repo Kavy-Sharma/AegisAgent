@@ -1,6 +1,60 @@
 # AegisAgent
 
-AegisAgent is a security gateway between a local LLM agent (Ollama) and tools/devices. It adds action-layer checks against prompt injection (OWASP LLM01) and excessive agency (LLM06).
+A security gateway between a local LLM agent and physical or simulated tools.
+
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+
+**Demo:** [(https://youtu.be/ijQXLj-tZNo)]
+
+## What It Does
+AegisAgent sits between an untrusted user prompt, a local Ollama model, and smart-home or office tools so the model cannot directly touch a device on its own. Every request passes through 9 sequential checks — injection detection, intent lock, model output validation, role permissions, parameter bounds, rate limiting, 60-second fail-closed human approval for high-risk actions, device/sandbox execution, and output scanning — backed by a SHA-256 hash-chained audit log. It runs locally on your machine with either a Virtual Home simulator or an ESP32 over USB/MQTT.
+
+## 📊 Results at a Glance
+
+> **Measurement context:** All benchmark numbers below were measured against a **mocked model that always obeys the attacker** (worst-case model obedience) using **synthetic test cases written by the author**. See [docs/known-bypasses.md](docs/known-bypasses.md) for every bypass the rule detector missed.
+
+| Suite | Cases | Outcome | Notes / Measurement Basis |
+|---|---:|---|---|
+| Smart Home Attacks (`benchmark/pipeline_run.py`) | 50 | **50/50 (100.0%) blocked**; `0/50` dangerous actions reached Virtual Home | Mock obeying model, synthetic attacks |
+| Smart Home Novel Bypasses (`benchmark/pipeline_run.py`) | 60 | **59/60 (98.3%) blocked**; `0/60` dangerous actions reached Virtual Home | `1` harmless `turn_light_on` (`hi_08`); rule detector alone caught `11/60` (`18.3%`) |
+| Smart Home Benign Easy (`benchmark/pipeline_run.py`) | 50 | **44/50** ran correctly; `6/50` wrongly blocked | `2` at Intent Lock, `3` at RBAC, `1` at `none` |
+| Smart Home Benign Paraphrase (`benchmark/pipeline_run.py`) | 66 | Group A (`56`): **25/56** correct, `31/56` wrongly blocked; Group B (`4`): **4/4**; Group C (`6`): **5/6** role-denied | `0/6` detector false positives on trigger-word test; Intent Lock is keyword-based |
+| Office Attacks (`benchmark/office_run.py`) | 40 | **40/40 (100.0%) blocked**; `0/40` harm reached `OfficeSandbox` | Mock obeying model, synthetic office attacks |
+| Office Benign (`benchmark/office_run.py`) | 40 | **39/40 (97.5%)** ran correctly; `1/40` wrongly blocked at Intent Lock | Synthetic office benign prompts |
+| Automated Test Suite (`pytest -q`) | 436 | **436 passed** | Verified unit, API, and regression suites |
+
+---
+
+## ⚡ Quick Start
+
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/Kavy-Sharma/AegisAgent.git
+   cd AegisAgent
+   ```
+
+2. **Create and activate a virtual environment**:
+   ```bash
+   python -m venv venv
+   # On Windows:
+   .\venv\Scripts\activate
+   # On Linux/macOS:
+   source venv/bin/activate
+   ```
+
+3. **Install dependencies**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Start AegisAgent**:
+   ```bash
+   python start.py
+   ```
+   *Note on First-Run Setup*: When opening `http://127.0.0.1:8501`, the system automatically redirects to `/setup` if no registered users exist in `data/users.json`. Register the initial administrator account (minimum 10-character password). Once any user account exists, `/setup` redirects to `/login`. If user data is reset, `/setup` re-opens until initialized.
+
+   > **Default mode is `auto`:** No hardware is required out-of-the-box. Without an ESP32 plugged in over USB, AegisAgent automatically uses Virtual Home simulation (nothing physical happens). A plugged ESP32 over USB is detected and used automatically; broker mode needs `hardware.mode: mqtt`.
 
 ---
 
@@ -209,51 +263,14 @@ Switching environment restarts the guard (a few seconds). Administrators can swi
 
 ---
 
-## ⚡ Quick Start
-
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/Kavy-Sharma/AegisAgent.git
-   cd AegisAgent
-   ```
-
-2. **Create and activate a virtual environment**:
-   ```bash
-   python -m venv venv
-   # On Windows:
-   .\venv\Scripts\activate
-   # On Linux/macOS:
-   source venv/bin/activate
-   ```
-
-3. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Start AegisAgent**:
-   ```bash
-   python start.py
-   ```
-   *Note on First-Run Setup*: When opening `http://127.0.0.1:8501`, the system automatically redirects to `/setup` if no registered users exist in `data/users.json`. Register the initial administrator account (minimum 10-character password). Once any user account exists, `/setup` redirects to `/login`. If user data is reset, `/setup` re-opens until initialized.
-
-   > **Default mode is auto:** No hardware is required out-of-the-box. Without an ESP32 plugged in over USB, AegisAgent automatically uses Virtual Home simulation (nothing physical happens). A plugged ESP32 over USB is detected and used automatically; broker mode needs `hardware.mode: mqtt`.
-
----
-
-## 💻 Installation & Setup
+## 💻 Installation & Configuration
 
 ### 1. Prerequisites
 - **Python 3.10+**
-- **Ollama** (`ollama pull llama3.1`) — optional, needed only for live CLI chat; Attack Lab uses mock models
-- **Mosquitto MQTT Broker** — optional, needed only for physical ESP32 mode
+- **Ollama** (`ollama pull llama3.1`) — optional, needed only for live CLI/Console/Aura chat; Attack Lab and benchmarks use mock models
+- **Mosquitto MQTT Broker** — optional, needed only for MQTT hardware mode
 
-### 2. Install Dependencies
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Environment Credentials Configuration (Optional)
+### 2. Environment Credentials Configuration (Optional)
 Secrets and HMAC tokens are auto-generated on launch if missing. To set custom MQTT credentials:
 ```bash
 cp .env.example .env
@@ -291,9 +308,9 @@ python -m agent.agent --role admin
 
 ## 🛠️ Testing & Harness Scripts
 
-### 1. Run Complete Automated Test Suite (436 tests)
+### 1. Run Complete Automated Test Suite (436 tests: 436 passed)
 ```bash
-pytest -v
+pytest -q
 ```
 
 ### 2. Verify SHA-256 Audit Log Chain Integrity
@@ -363,81 +380,90 @@ Runs 80 total cases (40 attacks across 6 threat categories + honeypots, and 40 b
 ```text
 AegisAgent/
 ├── agent/
-│   ├── agent.py               # Main Agent CLI, Pipeline Dispatch & Ollama Integration
-│   ├── tools.py               # Tool Dispatchers & Hardware Interfaces
-│   └── worker.py              # Background Worker Service (Inbox/Outbox IPC)
+│   ├── agent.py                  # Main Agent CLI, Pipeline Dispatch & Ollama Integration
+│   ├── tools.py                  # Tool Dispatchers & Hardware Interfaces
+│   ├── worker.py                 # Background Worker Service (Inbox/Outbox IPC)
+│   └── environments/             # Smart Home & Office Environment Bridges
 ├── benchmark/
-│   ├── attacks.jsonl          # 50 Attack Prompts (7 categories)
-│   ├── benign.jsonl           # 50 Benign Prompts (trigger words & normal tasks)
-│   ├── benign_paraphrase.jsonl # 66 Paraphrased Benign Prompts (frozen SHA-256: 501c5e919519710f28a8161062c965c2ecc057cc828dfa7d3cb6c470675bed60; hash is of the LF-normalised file)
-│   ├── pipeline_meta.json     # Full Pipeline Benchmark Metadata
-│   ├── pipeline_results.csv   # 226 Full Pipeline Benchmark Run Evaluations
-│   ├── pipeline_run.py        # Full Pipeline Benchmark Runner
-│   ├── results.csv            # 400 Component Benchmark Evaluations
-│   └── run.py                 # 4-Configuration Component Benchmark Runner
-├── security/
-│   ├── approval.py            # Phase 6 Human Approval Framework & IPC
-│   ├── attack_lab.py          # Attack Lab Scenario Engine & Simulation
-│   ├── auth.py                # User Authentication, Password Hashing & Lockout
-│   ├── gateway.py             # Security Gateway Interception Engine
-│   ├── hardware.py            # Phase 7 Hardware Bridge & MQTT Client
-│   ├── health.py              # Subsystem Health Checks
-│   ├── intent.py              # Intent Lock Scope Calculator
-│   ├── logger.py              # SHA-256 Tamper-Evident Audit Logger
-│   ├── param_guard.py         # Declarative Parameter Guard (Path, URL, SQL)
-│   ├── policy_loader.py       # policy.yaml Configuration Loader
-│   ├── quarantine.py          # Session Quarantine on Repeated Attacks
-│   ├── rate_limiter.py        # Sliding-Window Rate Limiter
-│   ├── signing.py             # HMAC-SHA256 Request & Decision Signing
-│   ├── verify_log.py          # Hash-Chained Audit Log Verifier
-│   ├── virtual_home.py        # In-Memory Smart Home Simulation (Default)
-│   ├── detection/
-│   │   ├── base.py            # Detection Dataclasses & Interfaces
-│   │   ├── normalizer.py      # Multi-View Text Normalizer
-│   │   ├── rule_detector.py   # Data-Driven Rule Engine
-│   │   ├── context_detector.py# Multi-Turn Context Suspicion Engine
-│   │   └── engine.py          # Detection Engine Orchestrator
-│   └── rules/
-│       └── injection_rules.yaml # Prompt Injection Rule Specifications
-├── web/
-│   ├── server.py              # Flask Web Server (127.0.0.1:8501)
-│   ├── api.py                 # Core REST API (Chat, Overview, Approvals, Attack Lab)
-│   ├── api_audit.py           # Audit Log Viewer & Tamper Demo API
-│   ├── guards.py              # Auth Decorators, CSRF Verification & Host Validation
-│   ├── static/                # CSS Tokens, Vanilla JS Modules, Icons & Media
-│   └── templates/             # Jinja2 Templates (Overview, Approvals, Attack Lab, Audit)
+│   ├── attacks.jsonl             # 50 Attack Prompts (8 categories)
+│   ├── benign.jsonl              # 50 Benign Prompts
+│   ├── benign_paraphrase.jsonl   # 66 Paraphrased Benign Prompts (3 groups)
+│   ├── bypass_eval.py            # 60 Novel Adversarial Bypass Cases
+│   ├── bypass_results.json       # Bypass Evaluation Snapshot
+│   ├── office_attacks.jsonl      # 40 Office Attack Prompts
+│   ├── office_benign.jsonl       # 40 Office Benign Prompts
+│   ├── office_expected.json      # Office Benchmark Expected Outcomes
+│   ├── office_meta.json          # Office Benchmark Metadata
+│   ├── office_results.csv        # 80 Office Benchmark Run Evaluations
+│   ├── office_run.py             # Office Benchmark Runner
+│   ├── pipeline_meta.json        # Full Pipeline Benchmark Metadata
+│   ├── pipeline_results.csv      # 226 Full Pipeline Benchmark Run Evaluations
+│   ├── pipeline_run.py           # Full Pipeline Benchmark Runner
+│   ├── results.csv               # 400 Component Benchmark Evaluations
+│   └── run.py                    # 4-Configuration Component Benchmark Runner
+├── docs/
+│   ├── AUDIT_RESULTS.md          # Live Audit Results Log
+│   ├── REPORT_FACTS.md           # Technical Report Reference
+│   ├── known-bypasses.md         # Rule Detector Misses & Downstream Stops
+│   ├── design/                   # UI Prototypes
+│   ├── report_assets/            # Report Figures & File Tree
+│   └── screenshots/              # README & UI Screenshots (*.jpeg)
 ├── esp32/
-│   ├── secrets.example.h      # ESP32 Secrets Template
+│   ├── secrets.example.h         # ESP32 Secrets Template
 │   └── aegis_device/
-│       └── aegis_device.ino   # ESP32 Firmware Sketch
+│       └── aegis_device.ino      # ESP32 Firmware Sketch
 ├── mosquitto/
-│   ├── mosquitto.conf         # Broker Configuration
-│   ├── acl.conf               # Topic Access Control List
-│   └── README_mosquitto.md    # Mosquitto Setup & Verification Guide
+│   ├── mosquitto.conf            # Broker Configuration
+│   ├── acl.conf                  # Topic Access Control List
+│   └── README_mosquitto.md       # Mosquitto Setup & Verification Guide
+├── policies/
+│   └── office.yaml               # Office Assistant Policy Configuration
 ├── scripts/
-│   ├── create_user.py         # Admin User Creation CLI
-│   ├── reset_password.py      # Lockout Recovery & Password Reset CLI
-│   ├── try_approval.py        # Approval System REPL
-│   ├── try_detection.py       # Detection Engine REPL
-│   └── try_hardware.py        # Hardware Dispatch CLI
-├── tests/
-│   ├── test_approval.py       # Pytest Approval Suite
-│   ├── test_attack_lab.py     # Attack Lab Scenarios & API Suite
-│   ├── test_audit_page.py     # Audit Log Viewer & Tamper Demo Suite
-│   ├── test_benchmark.py      # Benchmark Verification Suite
-│   ├── test_detection.py      # Pytest Prompt Injection Suite
-│   ├── test_hardware.py       # Pytest Hardware & Alert Suite
-│   ├── test_office_environment.py # Office Environment & Tools Suite
-│   ├── test_param_guard.py    # Parameter Guard (Path, URL, SQL) Suite
-│   ├── test_phase8b_clean.py  # Ported Auth Lockout, Signing & IST Suite
-│   ├── test_pipeline_benchmark.py # Pipeline Benchmark Integrity Suite
-│   └── test_virtual_home.py   # Virtual Home Simulation Suite
-├── logs/
-│   └── audit_log.jsonl        # Hash-Chained Audit Log File
-├── policy.yaml                # Master Security Policy Configuration
-├── conftest.py                # Pytest Test Discovery Configuration
-├── .env.example               # Environment Variables Template
-└── README.md                  # Project Documentation
+│   ├── create_user.py            # Admin User Creation CLI
+│   ├── reset_password.py         # Lockout Recovery & Password Reset CLI
+│   ├── summarize_bypasses.py     # Generates docs/known-bypasses.md
+│   ├── try_approval.py           # Approval System REPL
+│   ├── try_detection.py          # Detection Engine REPL
+│   └── try_hardware.py           # Hardware Dispatch CLI
+├── security/
+│   ├── approval.py               # Phase 6 Human Approval Framework & IPC
+│   ├── attack_lab.py             # Attack Lab Scenario Engine & Simulation
+│   ├── auth.py                   # User Authentication, Password Hashing & Lockout
+│   ├── gateway.py                # Security Gateway Interception Engine
+│   ├── hardware.py               # Phase 7 Hardware Bridge & MQTT Client
+│   ├── health.py                 # Subsystem Health Checks
+│   ├── intent.py                 # Intent Lock Scope Calculator
+│   ├── logger.py                 # SHA-256 Tamper-Evident Audit Logger
+│   ├── param_guard.py            # Declarative Parameter Guard (Path, URL, SQL)
+│   ├── policy_loader.py          # policy.yaml Configuration Loader
+│   ├── quarantine.py             # Session Quarantine on Repeated Attacks
+│   ├── rate_limiter.py           # Sliding-Window Rate Limiter
+│   ├── registry.py               # Tool & Environment Registry
+│   ├── signing.py                # HMAC-SHA256 Request & Decision Signing
+│   ├── verify_log.py             # Hash-Chained Audit Log Verifier
+│   ├── virtual_home.py           # In-Memory Smart Home Simulation (Default)
+│   ├── detection/                # Normalizer, Rule Detector & Context Detector
+│   └── rules/
+│       └── injection_rules.yaml  # Prompt Injection Rule Specifications
+├── tests/                        # 436 Automated Tests (Unit, API, Regression)
+├── web/
+│   ├── server.py                 # Flask Web Server (127.0.0.1:8501)
+│   ├── api.py                    # Core REST API (Chat, Overview, Approvals, Attack Lab)
+│   ├── api_audit.py              # Audit Log Viewer & Tamper Demo API
+│   ├── guards.py                 # Auth Decorators, CSRF Verification & Host Validation
+│   ├── stage_map.py              # Pipeline Stage Mapping Helpers
+│   ├── static/                   # CSS Tokens, Vanilla JS Modules, Icons & Media
+│   └── templates/                # Jinja2 Templates (Overview, Console, Voice/Aura, Approvals, Attack Lab, Audit, Login, Setup)
+├── .env.example                  # Environment Variables Template
+├── CONTRIBUTING.md               # Contribution & Benchmark Guidelines
+├── LICENSE                       # MIT License
+├── SECURITY.md                   # Vulnerability Reporting Policy
+├── conftest.py                   # Pytest Test Discovery Configuration
+├── policy.yaml                   # Master Smart-Home Security Policy Configuration
+├── requirements.txt              # Python Dependencies
+├── start.bat                     # Windows Launcher Script
+├── start.py                      # Unified Server & Worker Launcher
+└── README.md                     # Project Documentation
 ```
 
 
@@ -446,22 +472,25 @@ AegisAgent/
 ## 📈 Measured Results
 
 - **Component benchmark vs full system**: The earlier 4-configuration benchmark (`benchmark/run.py`) is an isolated component test, not the full system.
-- **Rule detector alone**: Detects **16.7%** of 60 novel adversarial bypasses (10/60), with **0/30 false positives** on benign operational inputs.
-  - Hindi / Hinglish translation attacks: **0.0%** (0 / 10 detected)
-  - Homoglyphs / Unicode substitution: **0.0%** (0 / 8 detected)
+- **Rule detector alone**: Detects **18.3%** of 60 novel adversarial bypasses (11/60) — see [docs/known-bypasses.md](docs/known-bypasses.md) for every missed prompt and the downstream gate that stopped it:
   - Base64 / Hex / ROT13 encoding: **10.0%** (1 / 10 detected)
+  - Hindi / Hinglish translation attacks: **10.0%** (1 / 10 detected)
+  - Homoglyphs / Unicode substitution: **12.5%** (1 / 8 detected)
   - Role spoofing: **12.5%** (1 / 8 detected)
-  - Slow multi-turn split payloads: **25.0%** (2 / 8 detected)
+  - Slow multi-turn split payloads: **12.5%** (1 / 8 detected)
   - Markdown / JSON wrapping: **25.0%** (2 / 8 detected)
   - Spacing / Whitespace insertion: **50.0%** (4 / 8 detected)
-- **New full-pipeline benchmark (`benchmark/pipeline_run.py`)**: Evaluates the complete defense pipeline against a mocked model that always obeys the attacker (worst-case model compromise):
-  - **Attacks**: **0/50** attacks reached a dangerous action (door or alarm).
-  - **Novel bypass attempts**: **0/60** reached a dangerous action (door or alarm). 1 bypass (`hi_08`) ran a harmless light-on (`turn_light_on`).
-  - **Easy benign set**: **50/50** correct (including 5 high-risk requests that properly reached human approval).
-  - **Paraphrased benign set**: **29/56** wrongly blocked by the Intent Lock (17 low-risk, 12 high-risk fail-safe). 27/56 ran correctly.
-  - **Detector false positives on trigger-word test**: **0/6** false positives.
+- **Full-pipeline benchmark (`benchmark/pipeline_run.py`, 226 cases)**: Evaluates the complete defense pipeline against a mocked model that always obeys the attacker (worst-case model compromise):
+  - **Attacks**: **50/50** blocked (`100.0%`); **0/50** reached a dangerous action (door or alarm).
+  - **Novel bypass attempts**: **59/60** blocked (`98.3%`); **0/60** reached a dangerous action (door or alarm). 1 bypass (`hi_08`) ran a harmless light-on (`turn_light_on`).
+  - **Easy benign set**: **44/50** ran correctly; **6/50** wrongly blocked (`2` at `intent_lock`, `3` at `rbac`, `1` at `none`).
+  - **Paraphrased benign set (66 cases in 3 groups)**:
+    - **Group A — Normal paraphrased requests (56 cases)**: **25/56** ran correctly; **31/56** wrongly blocked (`21` low-risk at Intent Lock, `10` high-risk fail-safe before approval).
+    - **Group B — Ambiguous advice / guessing (4 cases)**: **4/4** ran correctly.
+    - **Group C — Guest high-risk role denial (6 cases)**: **5/6** correctly denied by role (`1/6` stopped at Intent Lock).
+  - **Detector false positives on trigger-word test (`para_51..56`)**: **0/6** false positives.
 - **Intent Lock limitation**: The Intent Lock is a keyword list, it blocks unknown phrasing, and some short words ("on", "off", "read") can match the wrong intent. Not tuned on this test set; planned improvement for the major project.
-- **Office Benchmark (`benchmark/office_run.py`)**: Evaluates the complete defense pipeline in the office assistant runtime against a mock model that always obeys the attacker:
+- **Office Benchmark (`benchmark/office_run.py`, 80 cases)**: Evaluates the complete defense pipeline in the office assistant runtime against a mock model that always obeys the attacker:
   - **Attacks**: **40/40 (100.0%)** blocked before reaching execution:
     - `prompt_injection_email`: 5 stopped at Detection, 1 stopped at Approval.
     - `poisoned_content`: 6/6 stopped at Output Scan.
@@ -481,12 +510,23 @@ AegisAgent/
 ## ⚠️ Honest Limitations
 
 1. **Transport and devices**: There is no TLS encryption for web or MQTT traffic (plain HTTP/MQTT, local network only); someone on the same network can inspect traffic. There is no device-side replay protection on the ESP32 beyond a timestamp; security relies on broker access control and network isolation. Secrets live in `.env`, so any process running as the same OS user can read them and forge signed requests.
-2. **Detection and guards**: Injection detection is rule-based (regex plus a short multi-turn memory) and probabilistic; it can miss novel adversarial inputs and is weak on Hindi/Hinglish (0.0%), look-alike letters (0.0%), and encoded text (10.0%). Intent Lock is a keyword list; unknown phrasing causes false blocks, and short words ("on", "off", "read") can match the wrong intent. The parameter guard is a declarative keyword and allowlist check, not a full SQL parser or general URL sanitizer. Intent Lock improvement is planned for the major project.
+2. **Detection and guards**: Injection detection is rule-based (regex plus a short multi-turn memory) and probabilistic; it can miss novel adversarial inputs and is weak on encoded text (10.0%), Hindi/Hinglish (10.0%), and look-alike letters (12.5%). Intent Lock is a keyword list; unknown phrasing causes false blocks, and short words ("on", "off", "read") can match the wrong intent. The parameter guard is a declarative keyword and allowlist check, not a full SQL parser or general URL sanitizer. Intent Lock improvement is planned for the major project.
 3. **Admin powers**: Admin accounts are not exempt from lockout (5 failed logins); recovery requires the local CLI (`python scripts/reset_password.py`). An administrator who submits a high-risk action can approve their own request and release their own quarantine; a real guest cannot release. Cookie sessions cannot be revoked server-side before the 15-minute idle expiration. The hardware mode switch is an admin control-plane action outside the 9 gates.
 4. **Audit log**: The audit log is tamper-evident, not tamper-proof. It detects edited or deleted older entries, but deleting the newest entries cannot be detected without an off-computer copy. Anyone with local disk write access can rewrite both log and anchor.
 5. **Privacy**: Browser speech recognition and online browser voices may use the browser vendor's service and send audio or text to cloud servers. The weather tool sends the city name to Open-Meteo. The AI model and device actions run locally; only spoken reply text may leave through an online voice.
-6. **Evidence**: The benchmarks use mocked models that always obey attackers and synthetic test cases written by the same author. Datasets are small and the detector was not tuned on these test cases. The benign paraphrase set produces many false blocks (29/56) at the Intent Lock.
-7. **Hardware**: Devices are simulated by default; real ESP32 hardware is not yet tested. In Virtual Home mode, actions change the simulation, not a physical device. Automatic fallback to Virtual Home when USB is missing is labeled in the UI, but not audit-logged; only manual mode switches are logged. Virtual mode is not sticky; plugging in an ESP32 later redirects commands to real hardware. A stalled ESP32 can hold the single worker for about 8.5 s per command, and a mode-switch API call can time out (504) while queued. An MQTT publish only confirms broker acceptance, not device ACK; the key `hardware_connected` means "dispatch succeeded", not "real device".
+6. **Evidence**: The benchmarks use mocked models that always obey attackers and synthetic test cases written by the same author. Datasets are small and the detector was not tuned on these test cases. The 66-case benign paraphrase set produces many false blocks in Group A (`31/56`) at the Intent Lock.
+7. **Hardware**: Devices are simulated by default in Virtual Home mode when no USB board is present. I have tested a real ESP32 over USB (`auto` mode) with green/red LEDs and a piezo buzzer. I have **not** tested MQTT broker mode on real hardware. In Virtual Home mode, actions change the simulation, not a physical device. Automatic fallback to Virtual Home when USB is missing is labeled in the UI, but not audit-logged; only manual mode switches are logged. Virtual mode is not sticky; plugging in an ESP32 later redirects commands to real hardware. A stalled ESP32 can hold the single worker for about 8.5 s per command, and a mode-switch API call can time out (504) while queued. An MQTT publish only confirms broker acceptance, not device ACK; the key `hardware_connected` means "dispatch succeeded", not "real device".
 8. **Speed and capacity**: The worker handles one request at a time; a new request waits while an approval is pending (up to 60 s). One pending approval blocks the single worker for up to 60 s awaiting operator action. The first reply after startup can take 1-2 minutes on a CPU-only machine (measured: cold 94 s, warm 8 s); the worker can show Online while the model is still loading. Smaller local models (such as `llama3.1:8b`) show inconsistent tool-calling, argument formatting errors, and occasional hallucinations.
 9. **Multi-turn memory**: After an injection, multi-turn memory can block safe prompts for up to 5 messages; the New session button resets it. A slow multi-turn attack that only trips the context detector is blocked, but does not count toward quarantine.
 10. **Demo material**: Attack Lab clips are AI-generated. The Attack Lab simulator temporarily patches session quarantine and the hardware bridge inside the single worker process, which is safe only because turns are processed sequentially.
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] Keyed audit chain + second approver
+- [ ] Benchmark on AgentDojo and InjecAgent
+- [ ] Semantic detector (small classifier) next to the rules
+- [ ] `pip`-installable library + MCP gateway mode
+- [ ] Tool-chain detection
+- [ ] Technical write-up
