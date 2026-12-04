@@ -5,7 +5,7 @@ A security gateway between a local LLM agent and physical or simulated tools.
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-**Demo:** [(https://youtu.be/ijQXLj-tZNo)]
+**Demo:** [https://youtu.be/ijQXLj-tZNo]
 
 ## What It Does
 AegisAgent sits between an untrusted user prompt, a local Ollama model, and smart-home or office tools so the model cannot directly touch a device on its own. Every request passes through 9 sequential checks — injection detection, intent lock, model output validation, role permissions, parameter bounds, rate limiting, 60-second fail-closed human approval for high-risk actions, device/sandbox execution, and output scanning — backed by a SHA-256 hash-chained audit log. It runs locally on your machine with either a Virtual Home simulator or an ESP32 over USB/MQTT.
